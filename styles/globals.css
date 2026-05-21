@@ -1,9 +1,32 @@
 @import "tailwindcss";
 
-html, body, #__next {
-  height: 100%;
+:root {
+  --color-bg: #0f1117;
+  --color-surface: #1a1d27;
+  --color-surface-2: #22263a;
+  --color-border: #2e3248;
+  --color-text: #e8eaf0;
+  --color-text-muted: #8b91a8;
+  --color-accent: #6c63ff;
+  --color-accent-hover: #7c74ff;
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+  --color-danger: #ef4444;
+  --sidebar-width: 240px;
+  --right-panel-width: 200px;
 }
 
-body {
-  @apply bg-white text-black;
+html, body, #__next {
+  height: 100%;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 16px;
 }
+
+* { box-sizing: border-box; }
+
+/* Scrollbar styling */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--color-surface); }
+::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 3px; }
