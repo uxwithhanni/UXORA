@@ -8,7 +8,7 @@ module.exports = {
         'surface-2': 'var(--color-surface-2)',
         border: 'var(--color-border)',
         text: 'var(--color-text)',
-        muted: 'var(--color-text-muted)',
+        muted: 'var(--color-muted)',
         accent: 'var(--color-accent)',
         'accent-hover': 'var(--color-accent-hover)',
       },
