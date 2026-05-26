@@ -1,6 +1,6 @@
 import React, { useRef } from 'react'
 import type { ChatEntry } from '../types/project'
-import AdaptedBanner from './AdaptedBanner'
+import ConfidenceBadge from './ConfidenceBadge'
 import ActionButtons from './ActionButtons'
 import PhaseContent from './PhaseContent'
 import QuestionnaireCard from './QuestionnaireCard'
@@ -68,9 +68,14 @@ export default function ChatMessage({ entry, onAction, onDownloadReport }: Props
             ) : (
               <>
                 {entry.heading && (
-                  <h2 className="text-lg font-bold mb-3" style={{ color: '#e8eaf0' }}>
-                    {entry.heading}
-                  </h2>
+                  <div className="flex items-center mb-2">
+                    <h2 className="text-lg font-bold" style={{ color: '#e8eaf0' }}>
+                      {entry.heading}
+                    </h2>
+                    {entry.confidence && <ConfidenceBadge level={entry.confidence} />}
+                    {entry.isSuggestion && <ConfidenceBadge isSuggestion />}
+                    {entry.usedDocuments && <ConfidenceBadge usedDocuments />}
+                  </div>
                 )}
                 {entry.content && <PhaseContent content={entry.content} />}
 
