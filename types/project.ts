@@ -25,6 +25,20 @@ export interface Phase {
 
 export type ConfidenceLevel = 'low' | 'medium' | 'high'
 
+export interface CheckboxItem {
+  id: string
+  label: string
+  checked?: boolean
+  required?: boolean
+  description?: string
+}
+
+export interface CompetitorLink {
+  name: string
+  url: string
+  description: string
+}
+
 export interface ChatEntry {
   id: string
   role: 'assistant' | 'user'
@@ -35,7 +49,57 @@ export interface ChatEntry {
   usedDocuments?: boolean
   isAdapted?: boolean
   actions?: string[]
+  learnMoreActions?: string[]
+  isOutcome?: boolean
+  showQuestionnaire?: boolean
+  showConceptQuestionnaire?: boolean
+  /** Competitive analysis competitor list with clickable links */
+  competitorLinks?: CompetitorLink[]
+  /** Intro text shown above competitor list */
+  competitorLinksIntro?: string
+  /** Disclaimer note shown below competitor list */
+  competitorLinksDisclaimer?: string
+  /** Raw HTML content for PDF export (research reports) */
+  researchContent?: string
+  /** Label for the research PDF download button */
+  researchLabel?: string
+  /** Inline notification shown between intro and body content (e.g. AI unavailable warning) */
+  notice?: { type: 'warning' | 'info'; message: string }
+  /** Shows an animated loading spinner while AI is generating */
+  loadingSpinner?: boolean
+  /** When set, renders a Download as PDF button after the message content */
+  reportType?: 'research' | 'competitors'
+  /** Interactive checkbox list (for template building in Define phase) */
+  checkboxList?: CheckboxItem[]
+  /** Label for the submit button of a checkbox list */
+  checkboxAction?: string
   createdAt: string
+}
+
+export interface ConceptSheetTargetGroup {
+  type: string
+  description: string
+}
+
+export interface ConceptSheetAnswers {
+  productName: string
+  summary: string
+  problems: string
+  targetGroups: ConceptSheetTargetGroup[]
+  needs: string[]
+  painPoints: string[]
+  goals: string
+  coreBenefit: string
+  betterThan: string
+  firstContact: string
+  primaryUseCases: string
+  secondaryUseCases: string
+  mainFunctions: string
+  corporateObjectives: string
+  kpis: string
+  technicalDependencies: string
+  assumptions: string
+  risks: string
 }
 
 export interface LibraryItem {
@@ -50,6 +114,14 @@ export interface LibraryItem {
   url?: string
 }
 
+export interface ResearchResults {
+  research?: string       // Full markdown research report text
+  competitors?: string    // Full markdown competitor analysis report text
+  researchHtml?: string   // Printable HTML for research PDF
+  competitorsHtml?: string // Printable HTML for competitor analysis PDF
+  updatedAt?: string      // ISO 8601 timestamp
+}
+
 export interface Project {
   id: string
   name: string
@@ -59,5 +131,6 @@ export interface Project {
   questionnaire: Questionnaire
   phases: Phase[]
   currentPhase?: PhaseId
+  researchResults?: ResearchResults
 }
 
