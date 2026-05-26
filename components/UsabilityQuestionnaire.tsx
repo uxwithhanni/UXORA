@@ -83,14 +83,13 @@ export default function UsabilityQuestionnaire({ onSubmit, onSkip }: Props) {
         {BUILDING_BLOCKS.map(block => (
           <label
             key={block.key}
-            onClick={() => toggle(block.key)}
             className="p-4 rounded-lg border border-gray-700 bg-gray-800/50 hover:bg-gray-800 cursor-pointer transition-colors group"
           >
             <div className="flex items-start gap-3">
               <input
                 type="checkbox"
                 checked={blocks[block.key]}
-                onChange={() => {}}
+                onChange={() => toggle(block.key)}
                 className="mt-1 w-5 h-5 rounded border-gray-600 bg-gray-700 text-blue-500 cursor-pointer"
               />
               <div className="flex-1 min-w-0">
