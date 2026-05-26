@@ -3,6 +3,7 @@ import PhaseLayout from '../../components/PhaseLayout'
 import ChatMessage from '../../components/ChatMessage'
 import { usePhase } from '../../lib/usePhase'
 import { readApiError } from '../../lib/apiError'
+import { stripMarkdown } from '../../lib/stripMarkdown'
 import type { CheckboxItem } from '../../types/project'
 import type { DefineRequestType, DefineResponse } from '../api/define'
 import type { ChatMessage as APIChatMessage, ChatResponse } from '../api/chat'
@@ -472,6 +473,18 @@ Problem statements help you to design your product more purposefully and design 
     return arts
   }, [entries])
 
+  const summaryInsights = useMemo(() =>
+    entries
+      .filter(e => e.isOutcome && !e.researchContent)
+      .map(e => ({
+        heading: e.heading ?? 'Finding',
+        excerpt: (() => {
+          const plain = stripMarkdown(e.content)
+          return plain.length > 120 ? plain.slice(0, 120).trimEnd() + '…' : plain
+        })(),
+      }))
+  , [entries])
+
   const ThinkingDots = () => (
     <div className="flex items-center gap-2 mb-6">
       <div className="flex gap-1">
@@ -514,6 +527,20 @@ Problem statements help you to design your product more purposefully and design 
           <p className="text-sm leading-relaxed mb-6" style={{ color: '#a0a6bc' }}>
             Are you ready for the next phase?
           </p>
+
+          {summaryInsights.length > 0 && (
+            <div className="mb-6">
+              <h3 className="text-sm font-bold mb-3" style={{ color: '#e8eaf0' }}>💡 Key findings from this phase</h3>
+              <div className="flex flex-col gap-2">
+                {summaryInsights.map((insight, i) => (
+                  <div key={i} className="rounded-xl px-4 py-3" style={{ background: 'var(--color-surface-2)', border: '1.5px solid var(--color-border)' }}>
+                    <p className="text-sm font-semibold mb-1" style={{ color: '#e8eaf0' }}>{insight.heading}</p>
+                    <p className="text-xs leading-relaxed" style={{ color: '#8b91a8' }}>{insight.excerpt}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {summaryArtifacts.length > 0 && (
             <div className="mb-6">
