@@ -5,6 +5,8 @@ import PhaseContent from '../../components/PhaseContent'
 import { usePhase } from '../../lib/usePhase'
 import { stripMarkdown } from '../../lib/stripMarkdown'
 import type { ChatEntry } from '../../types/project'
+import { readApiError } from '../../lib/apiError'
+import type { ChatMessage as APIChatMessage, ChatResponse } from '../api/chat'
 
 export const CONTENT_VERSION_DATE = '2026-05-25T12:00:00.000Z'
 
@@ -321,6 +323,13 @@ export default function IdeationPage() {
       }))
   , [entries])
 
+  const projectContext = useMemo(() => [
+    project?.name ? `Project: ${project.name}` : '',
+    project?.researchResults?.research ? `Research findings: ${String(project.researchResults.research).slice(0, 400)}` : '',
+    project?.researchResults?.competitors ? `Competitor analysis: ${String(project.researchResults.competitors).slice(0, 400)}` : '',
+    ...entries.slice(-8).map(e => `${e.role === 'user' ? 'User' : 'Assistant'}: ${e.heading ? `${e.heading}\n` : ''}${e.content}`),
+  ].filter(Boolean).join('\n\n'), [entries, project])
+
   const ThinkingDots = () => (
     <div className="flex items-center gap-2 mb-6">
       <div className="flex gap-1">
@@ -331,6 +340,42 @@ export default function IdeationPage() {
       <span className="text-xs" style={{ color: '#5a5f78' }}>UXORA is thinking…</span>
     </div>
   )
+
+  const DEFAULT_IDEATION_ACTIONS = ['Plan ideation workshop', 'Generate ideas', 'Cluster and evaluate ideas', 'Complete Ideation']
+
+  async function askAI(userText: string) {
+    setThinking(true)
+    try {
+      const history: APIChatMessage[] = entries.slice(-12).map(e => ({
+        role: e.role as 'user' | 'assistant',
+        content: e.heading ? `${e.heading}\n${e.content}` : e.content,
+      }))
+      history.push({ role: 'user', content: userText })
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: history, phase: 'ideation', phaseLabel: 'Ideation', projectContext }),
+      })
+      if (!res.ok) {
+        const msg = await readApiError(res)
+        await addEntry({ role: 'assistant', heading: '⚠️ AI error', content: msg, actions: DEFAULT_IDEATION_ACTIONS })
+        return
+      }
+      const data: ChatResponse = await res.json()
+      await addEntry({
+        role: 'assistant',
+        heading: data.heading,
+        content: data.content,
+        actions: data.actions?.length ? data.actions : DEFAULT_IDEATION_ACTIONS,
+        isOutcome: true,
+      })
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : 'Unknown error'
+      await addEntry({ role: 'assistant', heading: '⚠️ Connection error', content: `Could not reach the AI service.\n\nTechnical detail: ${msg}`, actions: DEFAULT_IDEATION_ACTIONS })
+    } finally {
+      setThinking(false)
+    }
+  }
 
   async function handleAction(action: string, files: File[] = []) {
     if (action === '__repeat__' || action === 'Repeat') {
@@ -355,7 +400,7 @@ export default function IdeationPage() {
 
     await addEntry({ role: 'user', content })
 
-    const response = getIdeationResponse(action) ?? getGenericResponse(files)
+    const response = getIdeationResponse(action)
     if (response) {
       setThinking(true)
       try {
@@ -363,6 +408,8 @@ export default function IdeationPage() {
       } finally {
         setThinking(false)
       }
+    } else {
+      await askAI(content)
     }
   }
 
