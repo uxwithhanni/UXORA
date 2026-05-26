@@ -223,7 +223,7 @@ export default function UnderstandPage() {
   function handleDownloadReport(entry: ChatEntry) {
     if (!entry.researchContent) return
     const iframe = document.createElement('iframe')
-    iframe.style.cssText = 'position:fixed;top:-9999px;left:-9999px;width:1px;height:1px;border:0;'
+    iframe.style.cssText = 'position:fixed;top:-9999px;left:-9999px;width:800px;height:1px;border:none;'
     document.body.appendChild(iframe)
     const doc = iframe.contentDocument || iframe.contentWindow?.document
     if (!doc) { document.body.removeChild(iframe); return }
@@ -232,7 +232,7 @@ export default function UnderstandPage() {
     doc.close()
     setTimeout(() => {
       iframe.contentWindow?.print()
-      setTimeout(() => document.body.removeChild(iframe), 1000)
+      setTimeout(() => { try { document.body.removeChild(iframe) } catch {} }, 1000)
     }, 400)
   }
 
