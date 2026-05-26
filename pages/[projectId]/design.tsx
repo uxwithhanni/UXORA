@@ -320,8 +320,10 @@ export default function DesignPage() {
 
   const projectContext = useMemo(() => [
     project?.name ? `Project: ${project.name}` : '',
+    project?.researchResults?.research ? `Research findings: ${project.researchResults.research.slice(0, 400)}` : '',
+    project?.researchResults?.competitors ? `Competitor analysis: ${project.researchResults.competitors.slice(0, 400)}` : '',
     ...entries.slice(-8).map(entry => `${entry.role === 'user' ? 'User' : 'Assistant'}: ${entry.heading ? `${entry.heading}\n` : ''}${entry.content}`),
-  ].filter(Boolean).join('\n\n'), [entries, project?.name])
+  ].filter(Boolean).join('\n\n'), [entries, project])
 
   const summaryArtifacts = useMemo(() => {
     const arts: Array<{ label: string; filename: string; onDownload: () => void }> = []
