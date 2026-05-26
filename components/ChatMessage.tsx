@@ -105,7 +105,7 @@ export default function ChatMessage({ entry, onAction, onDownloadReport }: Props
                 )}
 
                 {/* Research / Competitive Analysis PDF download */}
-                {entry.researchContent && (
+                {entry.researchContent && !entry.reportType && (
                   <button
                     onClick={() => downloadHtml(entry.researchContent!, entry.researchLabel ?? 'Research_Report.pdf')}
                     className="flex items-center gap-2 mt-3 mb-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors"
