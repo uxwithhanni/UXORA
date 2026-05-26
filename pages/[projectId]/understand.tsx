@@ -162,6 +162,7 @@ export default function UnderstandPage() {
   }
 
   async function runCompetitorAnalysis() {
+    setPendingCompetitors([])
     const answers = projectId ? await getQuestionnaire(projectId) : null
     const projectName = project?.name ?? ''
     const { sufficient, missingFields } = isContextSufficient(projectName, answers)
@@ -300,6 +301,7 @@ export default function UnderstandPage() {
         return
       }
       if (type === 'competitors') {
+        setPendingCompetitors([])
         const answers = projectId ? await getQuestionnaire(projectId) : null
         const extra = action
         const context = buildProjectContext(project?.name ?? extra, answers, project?.researchResults) + `\nAdditional context from user: ${extra}`
