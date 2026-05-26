@@ -47,6 +47,7 @@ export default function UnderstandPage() {
   const [view, setView] = useState<'chat' | 'summary'>('chat')
   const [thinking, setThinking] = useState(false)
   const [pendingResearch, setPendingResearch] = useState<'research' | 'competitors' | null>(null)
+  const [pendingCompetitors, setPendingCompetitors] = useState<{ name: string; url: string; description: string }[]>([])
 
   // ─── Init ───────────────────────────────────────────────────────────────────
 
@@ -160,6 +161,65 @@ export default function UnderstandPage() {
     }
   }
 
+  async function runCompetitorAnalysis() {
+    const answers = projectId ? await getQuestionnaire(projectId) : null
+    const projectName = project?.name ?? ''
+    const { sufficient, missingFields } = isContextSufficient(projectName, answers)
+
+    if (!sufficient) {
+      await addEntry({
+        role: 'assistant',
+        heading: '🔭 Competitor Analysis',
+        content: `Before I search for competitors, I need a bit more context. Could you describe your **${missingFields.join(' and ')}**? Type it below and I'll get started.`,
+        actions: [],
+      })
+      setPendingResearch('competitors')
+      return
+    }
+
+    const context = buildProjectContext(projectName, answers, project?.researchResults)
+    const spinnerEntry = await addEntry({ role: 'assistant', loadingSpinner: true, content: '' })
+    if (!spinnerEntry) return
+
+    try {
+      const listRes = await fetch('/api/competitive-analysis', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userInput: projectName, projectContext: context, generateFull: false }),
+      })
+      if (!listRes.ok) {
+        const text = await listRes.text()
+        await updateEntry(spinnerEntry.id, {
+          loadingSpinner: false,
+          heading: '⚠️ Competitor analysis failed',
+          content: `Could not find competitors.\n\nDetail: ${text}`,
+          actions: ['Run new competitor analysis', 'Complete User Context'],
+        })
+        return
+      }
+      const listData = await listRes.json() as { heading: string; intro: string; competitors: { name: string; url: string; description: string }[]; disclaimer: string }
+      await updateEntry(spinnerEntry.id, {
+        loadingSpinner: false,
+        heading: listData.heading,
+        content: listData.intro,
+        competitorLinks: listData.competitors,
+        competitorLinksIntro: listData.intro,
+        competitorLinksDisclaimer: listData.disclaimer,
+        isOutcome: true,
+        actions: ['Run full competitor analysis', 'Complete User Context'],
+      })
+      setPendingCompetitors(listData.competitors)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unknown error'
+      await updateEntry(spinnerEntry.id, {
+        loadingSpinner: false,
+        heading: '⚠️ Competitor analysis failed',
+        content: `Could not connect to the AI service.\n\nDetail: ${msg}`,
+        actions: ['Run new competitor analysis', 'Complete User Context'],
+      })
+    }
+  }
+
   function handleDownloadReport(entry: ChatEntry) {
     if (!entry.researchContent) return
     const iframe = document.createElement('iframe')
@@ -235,6 +295,51 @@ export default function UnderstandPage() {
             heading: '⚠️ Research failed',
             content: `Could not connect to the AI service.\n\nDetail: ${msg}`,
             actions: ['Run new research', 'Complete User Context'],
+          })
+        }
+        return
+      }
+      if (type === 'competitors') {
+        const answers = projectId ? await getQuestionnaire(projectId) : null
+        const extra = action
+        const context = buildProjectContext(project?.name ?? extra, answers, project?.researchResults) + `\nAdditional context from user: ${extra}`
+        const spinnerEntry = await addEntry({ role: 'assistant', loadingSpinner: true, content: '' })
+        if (!spinnerEntry) return
+        try {
+          const listRes = await fetch('/api/competitive-analysis', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userInput: extra, projectContext: context, generateFull: false }),
+          })
+          if (!listRes.ok) {
+            const text = await listRes.text()
+            await updateEntry(spinnerEntry.id, {
+              loadingSpinner: false,
+              heading: '⚠️ Competitor analysis failed',
+              content: `Could not find competitors.\n\nDetail: ${text}`,
+              actions: ['Run new competitor analysis', 'Complete User Context'],
+            })
+            return
+          }
+          const listData = await listRes.json() as { heading: string; intro: string; competitors: { name: string; url: string; description: string }[]; disclaimer: string }
+          await updateEntry(spinnerEntry.id, {
+            loadingSpinner: false,
+            heading: listData.heading,
+            content: listData.intro,
+            competitorLinks: listData.competitors,
+            competitorLinksIntro: listData.intro,
+            competitorLinksDisclaimer: listData.disclaimer,
+            isOutcome: true,
+            actions: ['Run full competitor analysis', 'Complete User Context'],
+          })
+          setPendingCompetitors(listData.competitors)
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Unknown error'
+          await updateEntry(spinnerEntry.id, {
+            loadingSpinner: false,
+            heading: '⚠️ Competitor analysis failed',
+            content: `Could not connect to the AI service.\n\nDetail: ${msg}`,
+            actions: ['Run new competitor analysis', 'Complete User Context'],
           })
         }
         return
@@ -378,52 +483,92 @@ The first step involves establishing contact with the user. This can be done eit
 
     // ─── Competitor Analysis flow ────────────────────────────────────────────
     } else if (action === 'Competitor Analysis') {
+      // Re-run confirmation if analysis already exists
+      if (project?.researchResults?.competitors) {
+        await addEntry({
+          role: 'assistant',
+          heading: '🔭 Competitor Analysis already exists',
+          content: 'You already have a competitor analysis from a previous run. Would you like to generate a new one? This will replace the existing analysis.',
+          actions: ['Run new competitor analysis', 'Keep existing analysis'],
+        })
+        return
+      }
+      await runCompetitorAnalysis()
+
+    } else if (action === 'Run new competitor analysis') {
+      await runCompetitorAnalysis()
+
+    } else if (action === 'Keep existing analysis') {
       await addEntry({
         role: 'assistant',
         heading: '🔭 Competitor Analysis',
-        content: `Let's go! 🏁
-
-A competitive analysis helps you to better understand the market and position yourself more strategically. It is important to understand where the strengths and weaknesses of the competition lie and how you can use them for yourself and your product.`,
-        notice: {
-          type: 'warning',
-          message: 'The automated competitor analysis feature requires an AI connection that is not yet set up.',
-        },
+        content: project?.researchResults?.competitors ?? '',
+        reportType: 'competitors',
+        researchContent: project?.researchResults?.competitorsHtml ?? '',
         isOutcome: true,
         actions: ['Complete User Context'],
       })
-      await addEntry({
-        role: 'assistant',
-        heading: '📋 How to do your competitor analysis',
-        content: `**Step 1 — Identify your competitors**
-• **Direct competitors** — products that solve the same problem for the same users
-• **Indirect competitors** — products that solve the same problem differently, or solve a related problem
-• **Potential disruptors** — emerging tools that could enter your space
 
-Search methods:
-• Google: "[your product category] tool / app / software"
-• Product Hunt, G2, Capterra, Trustpilot — discover and compare products
-• App Store / Play Store — search your core keywords
-• Ask potential users: "What do you use today to solve this problem?"
+    } else if (action === 'Run full competitor analysis') {
+      const answers = projectId ? await getQuestionnaire(projectId) : null
+      const projectName = project?.name ?? ''
+      const context = buildProjectContext(projectName, answers, project?.researchResults)
+      const spinnerEntry = await addEntry({ role: 'assistant', loadingSpinner: true, content: '' })
+      if (!spinnerEntry) return
 
-**Step 2 — Analyse each competitor**
-For each competitor, document:
-• **Product overview** — what does it do and for whom?
-• **Key features** — what does it offer that users value most?
-• **Pricing model** — free, freemium, subscription, one-time?
-• **Target audience** — who is their primary user?
-• **Strengths** — what do users praise? (check reviews)
-• **Weaknesses** — what do users complain about?
-• **Positioning** — how do they describe themselves?
-
-**Step 3 — Find your position**
-• What gaps exist in the market?
-• What pain points do competitors fail to address?
-• What can you do better, faster, or more affordably?
-
-**Step 4 — Document your findings**
-Create a comparison table with all competitors as rows and the criteria above as columns. This becomes a reference document for your team throughout the product development process.`,
-        actions: ['Complete User Context'],
-      })
+      try {
+        const res = await fetch('/api/competitive-analysis', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userInput: projectName,
+            projectContext: context,
+            generateFull: true,
+            competitors: pendingCompetitors,
+          }),
+        })
+        if (!res.ok) {
+          const text = await res.text()
+          await updateEntry(spinnerEntry.id, {
+            loadingSpinner: false,
+            heading: '⚠️ Analysis failed',
+            content: `Could not generate the full analysis.\n\nDetail: ${text}`,
+            actions: ['Run new competitor analysis', 'Complete User Context'],
+          })
+          return
+        }
+        const data = await res.json() as { heading: string; content: string; htmlContent: string }
+        await updateEntry(spinnerEntry.id, {
+          loadingSpinner: false,
+          heading: data.heading,
+          content: data.content,
+          reportType: 'competitors',
+          researchContent: data.htmlContent,
+          isOutcome: true,
+          actions: ['Complete User Context'],
+        })
+        if (project) {
+          await saveProject({
+            ...project,
+            updatedAt: new Date().toISOString(),
+            researchResults: {
+              ...project.researchResults,
+              competitors: data.content,
+              competitorsHtml: data.htmlContent,
+              updatedAt: new Date().toISOString(),
+            },
+          })
+        }
+        setPendingCompetitors([])
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Unknown error'
+        await updateEntry(spinnerEntry.id, {
+          loadingSpinner: false,
+          heading: '⚠️ Analysis failed',
+          content: `Could not connect to the AI service.\n\nDetail: ${msg}`,
+          actions: ['Run new competitor analysis', 'Complete User Context'],
+        })
+      }
 
     // User interview flows
     } else if (action === 'Conduct User Interview') {
