@@ -1,6 +1,7 @@
 import React, { useRef } from 'react'
 import type { ChatEntry } from '../types/project'
 import ConfidenceBadge from './ConfidenceBadge'
+import AdaptedBanner from './AdaptedBanner'
 import ActionButtons from './ActionButtons'
 import PhaseContent from './PhaseContent'
 import QuestionnaireCard from './QuestionnaireCard'
