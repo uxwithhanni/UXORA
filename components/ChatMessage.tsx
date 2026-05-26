@@ -6,6 +6,7 @@ import ActionButtons from './ActionButtons'
 import PhaseContent from './PhaseContent'
 import QuestionnaireCard from './QuestionnaireCard'
 import ConceptSheetQuestionnaire from './ConceptSheetQuestionnaire'
+import UsabilityQuestionnaire from './UsabilityQuestionnaire'
 import OutcomeActions from './OutcomeActions'
 import CompetitorLinks from './CompetitorLinks'
 import CheckboxCard from './CheckboxCard'
@@ -43,6 +44,11 @@ export default function ChatMessage({ entry, onAction, onDownloadReport }: Props
             <ConceptSheetQuestionnaire
               onSubmit={(answers) => onAction(`__conceptSubmit__:${JSON.stringify(answers)}`)}
               onSkip={() => onAction('Define features')}
+            />
+          ) : entry.showUsabilityQuestionnaire ? (
+            <UsabilityQuestionnaire
+              onSubmit={(blocks) => onAction(`__usabilitySubmit__:${JSON.stringify(blocks)}`)}
+              onSkip={() => onAction('Moderate Usability Testing')}
             />
           ) : entry.showQuestionnaire ? (
             <QuestionnaireCard onAction={onAction} />
