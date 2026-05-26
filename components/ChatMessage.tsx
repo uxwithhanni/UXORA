@@ -1,40 +1,175 @@
-import React from 'react'
+import React, { useRef } from 'react'
 import type { ChatEntry } from '../types/project'
-import ConfidenceBadge from './ConfidenceBadge'
 import AdaptedBanner from './AdaptedBanner'
 import ActionButtons from './ActionButtons'
+import PhaseContent from './PhaseContent'
+import QuestionnaireCard from './QuestionnaireCard'
+import ConceptSheetQuestionnaire from './ConceptSheetQuestionnaire'
+import OutcomeActions from './OutcomeActions'
+import CompetitorLinks from './CompetitorLinks'
+import CheckboxCard from './CheckboxCard'
 
 interface Props {
   entry: ChatEntry
   onAction: (action: string) => void
+  onDownloadReport?: (entry: ChatEntry) => void
 }
 
-export default function ChatMessage({ entry, onAction }: Props) {
+function downloadHtml(htmlContent: string, filename: string) {
+  const iframe = document.createElement('iframe')
+  iframe.style.cssText = 'position:fixed;top:-9999px;left:-9999px;width:800px;height:1px;border:none;'
+  document.body.appendChild(iframe)
+  const doc = iframe.contentDocument ?? iframe.contentWindow?.document
+  if (!doc) { document.body.removeChild(iframe); return }
+  doc.open(); doc.write(htmlContent); doc.close()
+  setTimeout(() => {
+    iframe.contentWindow?.print()
+    setTimeout(() => { try { document.body.removeChild(iframe) } catch {} }, 2000)
+  }, 400)
+}
+
+export default function ChatMessage({ entry, onAction, onDownloadReport }: Props) {
   const isAssistant = entry.role === 'assistant'
+  const ref = useRef<HTMLDivElement>(null)
 
   return (
-    <div className={`mb-6 ${isAssistant ? '' : 'flex justify-end'}`}>
+    <div ref={ref} data-role={entry.role} className={`mb-6 ${isAssistant ? '' : 'flex justify-end'}`}>
       {isAssistant ? (
         <div className="w-full">
           {entry.isAdapted && <AdaptedBanner />}
-          {entry.heading && (
-            <div className="flex items-center mb-2">
-              <h2 className="text-lg font-semibold text-text">{entry.heading}</h2>
-              {entry.confidence && <ConfidenceBadge level={entry.confidence} />}
-              {entry.isSuggestion && <ConfidenceBadge isSuggestion />}
-              {entry.usedDocuments && <ConfidenceBadge usedDocuments />}
-            </div>
-          )}
-          <div className="text-text/90 leading-relaxed whitespace-pre-wrap">{entry.content}</div>
-          {entry.actions && entry.actions.length > 0 && (
-            <ActionButtons actions={entry.actions} onAction={onAction} />
+
+          {entry.showConceptQuestionnaire ? (
+            <ConceptSheetQuestionnaire
+              onSubmit={(answers) => onAction(`__conceptSubmit__:${JSON.stringify(answers)}`)}
+              onSkip={() => onAction('Define features')}
+            />
+          ) : entry.showQuestionnaire ? (
+            <QuestionnaireCard onAction={onAction} />
+          ) : (
+            entry.loadingSpinner ? (
+              <div className="flex items-center gap-1.5 py-2">
+                {[0, 1, 2].map(i => (
+                  <span
+                    key={i}
+                    className="block w-2 h-2 rounded-full bg-indigo-400 opacity-70"
+                    style={{
+                      animation: 'bounce 1.2s ease-in-out infinite',
+                      animationDelay: `${i * 0.2}s`,
+                    }}
+                  />
+                ))}
+                <style>{`
+                  @keyframes bounce {
+                    0%, 80%, 100% { transform: translateY(0); }
+                    40% { transform: translateY(-6px); }
+                  }
+                `}</style>
+              </div>
+            ) : (
+              <>
+                {entry.heading && (
+                  <h2 className="text-lg font-bold mb-3" style={{ color: '#e8eaf0' }}>
+                    {entry.heading}
+                  </h2>
+                )}
+                {entry.content && <PhaseContent content={entry.content} />}
+
+                {/* Inline notice (e.g. AI unavailable) */}
+                {entry.notice && (
+                  <div
+                    className="flex gap-3 rounded-xl px-4 py-3 my-4 text-sm"
+                    style={{
+                      background: entry.notice.type === 'warning' ? 'rgba(234,179,8,0.10)' : 'rgba(99,102,241,0.10)',
+                      border: `1.5px solid ${entry.notice.type === 'warning' ? 'rgba(234,179,8,0.35)' : 'rgba(99,102,241,0.35)'}`,
+                      color: entry.notice.type === 'warning' ? '#fde68a' : '#c7d2fe',
+                    }}
+                  >
+                    <span style={{ flexShrink: 0 }}>{entry.notice.type === 'warning' ? '⚠️' : 'ℹ️'}</span>
+                    <PhaseContent content={entry.notice.message} />
+                  </div>
+                )}
+
+                {/* Competitor links */}
+                {entry.competitorLinks && entry.competitorLinks.length > 0 && (
+                  <CompetitorLinks
+                    intro={entry.competitorLinksIntro ?? 'Based on your information, I have been able to find the following competitors:'}
+                    competitors={entry.competitorLinks}
+                    disclaimer={entry.competitorLinksDisclaimer}
+                  />
+                )}
+
+                {/* Research / Competitive Analysis PDF download */}
+                {entry.researchContent && (
+                  <button
+                    onClick={() => downloadHtml(entry.researchContent!, entry.researchLabel ?? 'Research_Report.pdf')}
+                    className="flex items-center gap-2 mt-3 mb-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors"
+                    style={{ background: 'var(--color-surface-2)', border: '1.5px solid var(--color-border)', color: '#c0c4d6' }}
+                    onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--color-accent)')}
+                    onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--color-border)')}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                      <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"
+                        stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                    {entry.researchLabel ?? 'Download Research Report'}
+                  </button>
+                )}
+
+                {entry.checkboxList && entry.checkboxList.length > 0 && (
+                  <CheckboxCard
+                    items={entry.checkboxList}
+                    action={entry.checkboxAction ?? 'Continue'}
+                    onAction={(selected) => {
+                      const selectedIds = selected.map(item => item.id).join(',')
+                      onAction(`__checkbox:${entry.checkboxAction ?? 'Continue'}:${selectedIds}`)
+                    }}
+                  />
+                )}
+
+                {entry.isOutcome && (
+                  <OutcomeActions content={entry.content} onRepeat={() => onAction('__repeat__')} />
+                )}
+                {entry.actions && (entry.actions.length > 0 || (entry.learnMoreActions && entry.learnMoreActions.length > 0)) && (
+                  <ActionButtons actions={entry.actions ?? []} learnMoreActions={entry.learnMoreActions} onAction={onAction} />
+                )}
+
+                {entry.reportType && entry.researchContent && (
+                  <div className="mt-4 pt-3 border-t border-indigo-500/20">
+                    <button
+                      onClick={() => onDownloadReport?.(entry)}
+                      className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+                      style={{
+                        background: 'rgba(108, 99, 255, 0.15)',
+                        border: '1px solid rgba(108, 99, 255, 0.35)',
+                        color: '#a5b4fc',
+                      }}
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline points="7 10 12 15 17 10"/>
+                        <line x1="12" y1="15" x2="12" y2="3"/>
+                      </svg>
+                      Download as PDF
+                    </button>
+                  </div>
+                )}
+              </>
+            )
           )}
         </div>
       ) : (
-        <div className="max-w-xl bg-surface-2 border border-border rounded-lg px-4 py-3 text-sm text-text">
+        <div
+          className="max-w-xl rounded-2xl px-4 py-3 text-sm"
+          style={{
+            background: 'rgba(108,99,255,0.12)',
+            border: '1px solid rgba(108,99,255,0.3)',
+            color: '#d4d1ff',
+          }}
+        >
           {entry.content}
         </div>
       )}
     </div>
   )
 }
+
