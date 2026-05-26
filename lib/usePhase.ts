@@ -37,7 +37,7 @@ export function usePhase(phaseId: PhaseId) {
     const updated = { ...existing[idx], ...patch }
     existing[idx] = updated
     await localforage.setItem(key, existing)
-    setEntries(prev => prev.map(e => e.id === id ? updated : e))
+    setEntries(prev => prev.map(e => e.id === id ? { ...e, ...patch } : e))
   }, [projectId, phaseId])
 
   const replaceEntries = useCallback(async (newEntries: Omit<ChatEntry, 'id' | 'createdAt'>[]) => {
