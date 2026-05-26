@@ -53,6 +53,7 @@ export interface ChatEntry {
   isOutcome?: boolean
   showQuestionnaire?: boolean
   showConceptQuestionnaire?: boolean
+  showUsabilityQuestionnaire?: boolean
   /** Competitive analysis competitor list with clickable links */
   competitorLinks?: CompetitorLink[]
   /** Intro text shown above competitor list */
@@ -100,6 +101,17 @@ export interface ConceptSheetAnswers {
   technicalDependencies: string
   assumptions: string
   risks: string
+}
+
+export interface UsabilityBlocks {
+  preTesting: boolean
+  taskScenarios: boolean
+  thinkAloud: boolean
+  postTaskRating: boolean
+  sus: boolean
+  nps: boolean
+  openFeedback: boolean
+  observationNotes: boolean
 }
 
 export interface LibraryItem {
