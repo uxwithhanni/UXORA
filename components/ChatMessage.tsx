@@ -54,17 +54,20 @@ export default function ChatMessage({ entry, onAction, onDownloadReport }: Props
             <QuestionnaireCard onAction={onAction} />
           ) : (
             entry.loadingSpinner ? (
-              <div className="flex items-center gap-1.5 py-2">
-                {[0, 1, 2].map(i => (
-                  <span
-                    key={i}
-                    className="block w-2 h-2 rounded-full bg-indigo-400 opacity-70"
-                    style={{
-                      animation: 'bounce 1.2s ease-in-out infinite',
-                      animationDelay: `${i * 0.2}s`,
-                    }}
-                  />
-                ))}
+              <div className="flex items-center gap-2 py-2">
+                <div className="flex items-center gap-1.5">
+                  {[0, 1, 2].map(i => (
+                    <span
+                      key={i}
+                      className="block w-2 h-2 rounded-full bg-indigo-400 opacity-70"
+                      style={{
+                        animation: 'bounce 1.2s ease-in-out infinite',
+                        animationDelay: `${i * 0.2}s`,
+                      }}
+                    />
+                  ))}
+                </div>
+                <span className="text-xs" style={{ color: '#5a5f78' }}>AI is thinking…</span>
                 <style>{`
                   @keyframes bounce {
                     0%, 80%, 100% { transform: translateY(0); }
