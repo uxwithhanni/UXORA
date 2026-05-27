@@ -30,17 +30,6 @@ function buildProjectContext(
   return parts.join('\n')
 }
 
-function isContextSufficient(
-  projectName: string,
-  answers: Record<string, string | string[]> | null,
-): { sufficient: boolean; missingFields: string[] } {
-  const missing: string[] = []
-  if (!projectName || projectName.trim().length < 3) missing.push('product name')
-  const summary = typeof answers?.['summary'] === 'string' ? (answers['summary'] as string).trim() : ''
-  const problems = typeof answers?.['problems'] === 'string' ? (answers['problems'] as string).trim() : ''
-  if (summary.length < 20 && problems.length < 20) missing.push('product description or problem statement')
-  return { sufficient: missing.length === 0, missingFields: missing }
-}
 
 export default function UnderstandPage() {
   const { project, entries, loading, addEntry, updateEntry, replaceEntries, completePhase, projectId } = usePhase('understand')
@@ -94,132 +83,38 @@ export default function UnderstandPage() {
   // ─── Action handler ─────────────────────────────────────────────────────────
 
   async function runResearch() {
-    const answers = projectId ? await getQuestionnaire(projectId) : null
-    const projectName = project?.name ?? ''
-    const { sufficient, missingFields } = isContextSufficient(projectName, answers)
+    await addEntry({
+      role: 'assistant',
+      heading: '🔬 Research',
+      content: `To create a useful research report, I need a few more details.
 
-    if (!sufficient) {
-      await addEntry({
-        role: 'assistant',
-        heading: '🔬 Research',
-        content: `Before I start the research, I need a bit more information. Could you tell me more about your **${missingFields.join(' and ')}**? Just type it below and I'll get started.`,
-        actions: [],
-      })
-      setPendingResearch('research')
-      return
-    }
+Please tell me (you can answer all in one message):
+• **Who are your target users?** (e.g., "freelance designers aged 25–35", "small business owners")
+• **What market or industry?** (e.g., "B2B SaaS productivity tools", "consumer health app")
+• **Any specific focus areas?** (e.g., "pain points around invoicing", "regulatory landscape", "price sensitivity")
 
-    const context = buildProjectContext(projectName, answers, project?.researchResults)
-    const spinnerEntry = await addEntry({ role: 'assistant', loadingSpinner: true, content: '' })
-    if (!spinnerEntry) return
-
-    try {
-      const res = await fetch('/api/research', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userInput: projectName, projectContext: context }),
-      })
-      if (!res.ok) {
-        const text = await res.text()
-        await updateEntry(spinnerEntry.id, {
-          loadingSpinner: false,
-          heading: '⚠️ Research failed',
-          content: `The research could not be completed. Please try again.\n\nDetail: ${text}`,
-          actions: ['Run new research', 'Competitor Analysis', 'Complete User Context'],
-        })
-        return
-      }
-      const data = await res.json() as { heading: string; content: string; htmlContent: string }
-      await updateEntry(spinnerEntry.id, {
-        loadingSpinner: false,
-        heading: data.heading,
-        content: data.content,
-        reportType: 'research',
-        researchContent: data.htmlContent,
-        isOutcome: true,
-        actions: ['Competitor Analysis', 'Complete User Context'],
-      })
-      if (project) {
-        await saveProject({
-          ...project,
-          updatedAt: new Date().toISOString(),
-          researchResults: {
-            ...project.researchResults,
-            research: data.content,
-            researchHtml: data.htmlContent,
-            updatedAt: new Date().toISOString(),
-          },
-        })
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unknown error'
-      await updateEntry(spinnerEntry.id, {
-        loadingSpinner: false,
-        heading: '⚠️ Research failed',
-        content: `Could not connect to the AI service.\n\nDetail: ${msg}`,
-        actions: ['Run new research', 'Competitor Analysis', 'Complete User Context'],
-      })
-    }
+Just type your answers and I'll start the research right away.`,
+      actions: [],
+    })
+    setPendingResearch('research')
   }
 
   async function runCompetitorAnalysis() {
     setPendingCompetitors([])
-    const answers = projectId ? await getQuestionnaire(projectId) : null
-    const projectName = project?.name ?? ''
-    const { sufficient, missingFields } = isContextSufficient(projectName, answers)
+    await addEntry({
+      role: 'assistant',
+      heading: '🔭 Competitor Analysis',
+      content: `To find the most relevant competitors, I need a bit more context.
 
-    if (!sufficient) {
-      await addEntry({
-        role: 'assistant',
-        heading: '🔭 Competitor Analysis',
-        content: `Before I search for competitors, I need a bit more context. Could you describe your **${missingFields.join(' and ')}**? Type it below and I'll get started.`,
-        actions: [],
-      })
-      setPendingResearch('competitors')
-      return
-    }
+Please tell me (you can answer all in one message):
+• **What market or industry should I focus on?** (e.g., "project management tools for remote teams")
+• **Any known competitors?** (e.g., "we know about Notion and Asana but want more")
+• **Geographic focus?** (e.g., "global", "Europe only", "US market")
 
-    const context = buildProjectContext(projectName, answers, project?.researchResults)
-    const spinnerEntry = await addEntry({ role: 'assistant', loadingSpinner: true, content: '' })
-    if (!spinnerEntry) return
-
-    try {
-      const listRes = await fetch('/api/competitive-analysis', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userInput: projectName, projectContext: context, generateFull: false }),
-      })
-      if (!listRes.ok) {
-        const text = await listRes.text()
-        await updateEntry(spinnerEntry.id, {
-          loadingSpinner: false,
-          heading: '⚠️ Competitor analysis failed',
-          content: `Could not find competitors.\n\nDetail: ${text}`,
-          actions: ['Run new competitor analysis', 'Complete User Context'],
-        })
-        return
-      }
-      const listData = await listRes.json() as { heading: string; intro: string; competitors: { name: string; url: string; description: string }[]; disclaimer: string }
-      await updateEntry(spinnerEntry.id, {
-        loadingSpinner: false,
-        heading: listData.heading,
-        content: listData.intro,
-        competitorLinks: listData.competitors,
-        competitorLinksIntro: listData.intro,
-        competitorLinksDisclaimer: listData.disclaimer,
-        isOutcome: true,
-        actions: ['Run full competitor analysis', 'Complete User Context'],
-      })
-      setPendingCompetitors(listData.competitors)
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unknown error'
-      await updateEntry(spinnerEntry.id, {
-        loadingSpinner: false,
-        heading: '⚠️ Competitor analysis failed',
-        content: `Could not connect to the AI service.\n\nDetail: ${msg}`,
-        actions: ['Run new competitor analysis', 'Complete User Context'],
-      })
-    }
+Just type your answers and I'll start searching right away.`,
+      actions: [],
+    })
+    setPendingResearch('competitors')
   }
 
   function handleDownloadReport(entry: ChatEntry) {
@@ -263,7 +158,7 @@ export default function UnderstandPage() {
             await updateEntry(spinnerEntry.id, {
               loadingSpinner: false,
               heading: '⚠️ Research failed',
-              content: `The research could not be completed.\n\nDetail: ${text}`,
+              content: `The research could not be completed. Please try again.`,
               actions: ['Run new research', 'Complete User Context'],
             })
             return
@@ -295,7 +190,7 @@ export default function UnderstandPage() {
           await updateEntry(spinnerEntry.id, {
             loadingSpinner: false,
             heading: '⚠️ Research failed',
-            content: `Could not connect to the AI service.\n\nDetail: ${msg}`,
+            content: `Could not connect to the AI service. Please check that the AI is running and try again.`,
             actions: ['Run new research', 'Complete User Context'],
           })
         }
@@ -319,7 +214,7 @@ export default function UnderstandPage() {
             await updateEntry(spinnerEntry.id, {
               loadingSpinner: false,
               heading: '⚠️ Competitor analysis failed',
-              content: `Could not find competitors.\n\nDetail: ${text}`,
+              content: `The competitor analysis could not be completed. Please try again.`,
               actions: ['Run new competitor analysis', 'Complete User Context'],
             })
             return
@@ -341,7 +236,7 @@ export default function UnderstandPage() {
           await updateEntry(spinnerEntry.id, {
             loadingSpinner: false,
             heading: '⚠️ Competitor analysis failed',
-            content: `Could not connect to the AI service.\n\nDetail: ${msg}`,
+            content: `Could not connect to the AI service. Please check that the AI is running and try again.`,
             actions: ['Run new competitor analysis', 'Complete User Context'],
           })
         }
@@ -535,7 +430,7 @@ The first step involves establishing contact with the user. This can be done eit
           await updateEntry(spinnerEntry.id, {
             loadingSpinner: false,
             heading: '⚠️ Analysis failed',
-            content: `Could not generate the full analysis.\n\nDetail: ${text}`,
+            content: `The competitor analysis could not be completed. Please try again.`,
             actions: ['Run new competitor analysis', 'Complete User Context'],
           })
           return
@@ -568,7 +463,7 @@ The first step involves establishing contact with the user. This can be done eit
         await updateEntry(spinnerEntry.id, {
           loadingSpinner: false,
           heading: '⚠️ Analysis failed',
-          content: `Could not connect to the AI service.\n\nDetail: ${msg}`,
+          content: `Could not connect to the AI service. Please check that the AI is running and try again.`,
           actions: ['Run new competitor analysis', 'Complete User Context'],
         })
       }
