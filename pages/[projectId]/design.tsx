@@ -75,15 +75,42 @@ const METHOD_DETAILS: Record<string, { heading: string; content: string }> = {
   },
   Scribbles: {
     heading: '✏️ Scribbles',
-    content: `Quick, rough sketches — pen on paper or whiteboard.\n\n• No tools needed, no perfectionism\n• Explore multiple ideas fast\n• Share and discuss with team before committing to wireframes`,
+    content: `Scribbles are quick, rough, and very simple sketches. The point is not for them to look super nice, but to make ideas visible. They help you communicate ideas better and get a similar understanding within the group. In addition, you can already use simple sketches to get feedback and work on your idea.
+
+**Recommended Tools**
+• Pen and Paper
+• Whiteboard
+• Bierdeckel
+• Miro
+• Figma
+• Concepts App
+
+Do you want me to go into specific tools? No problem! I am happy to help you use methods purposefully and implement them.`,
   },
   Wireframes: {
     heading: '🧱 Wireframes',
-    content: `Low-fidelity blueprints showing structure, layout, and content — without colour or final copy.\n\n• Tools: Figma, Sketch, Balsamiq\n• Focus on hierarchy and flow, not visuals\n• Ideal for user testing early ideas`,
+    content: `Wireframes are more detailed than scribbles and are already rough drafts of your future product. You can imagine wireframes similarly to a skeleton, which later forms the basis for mockups. They depict structures and arrangements and give you a first sense of how your product might be structured later.
+
+**Recommended Tools**
+• Balsamiq
+• Miro
+• Sketch
+• Figma
+• Adobe XD
+
+Do you want me to go into specific tools? No problem! I am happy to help you choose and use tools in a targeted way.`,
   },
   'Mock ups': {
     heading: '🎨 Mock ups',
-    content: `High-fidelity, detailed design representations close to the finished product.\n\n• Full colour, typography, and imagery\n• Use for stakeholder sign-off and developer handoff\n• Tools: Figma, Adobe XD`,
+    content: `Mock-ups are realistic representations of your future product and depict the final design. They form the basis for later development, but can also be used well for communication and testing.
+
+**Recommended Tools**
+• Figma
+• Sketch
+• Adobe XD
+• Invision
+
+Do you want me to go into specific tools? No problem! I am happy to help you choose and use tools in a targeted way.`,
   },
 }
 
@@ -255,9 +282,15 @@ function getMethodContext(action: string) {
       actions: ['Create designs', 'Complete Design'],
     }
   }
+  if (DESIGN_STAGE_METHODS.includes(action)) {
+    return {
+      learnMoreActions: DESIGN_STAGE_METHODS.filter(item => item !== action),
+      actions: ['Continue', 'Generate design', 'Generate ideas', 'Define features', 'Complete Design'],
+    }
+  }
   return {
     learnMoreActions: DESIGN_STAGE_METHODS.filter(item => item !== action),
-    actions: ['Complete Design'],
+    actions: ['Continue', 'Generate design', 'Generate ideas', 'Define features', 'Complete Design'],
   }
 }
 
@@ -317,6 +350,7 @@ export default function DesignPage() {
   const [view, setView] = useState<'chat' | 'summary'>('chat')
   const [thinking, setThinking] = useState(false)
   const [pendingAction, setPendingAction] = useState<PendingAction>(null)
+  const [pendingGenerateDesign, setPendingGenerateDesign] = useState(false)
 
   const projectContext = useMemo(() => [
     project?.name ? `Project: ${project.name}` : '',
@@ -468,6 +502,13 @@ How would you like to proceed?`,
       return
     }
 
+    if (pendingGenerateDesign) {
+      setPendingGenerateDesign(false)
+      await addEntry({ role: 'user', content: action })
+      await askAI(`Generate design proposals based on these requirements: ${action}`)
+      return
+    }
+
     await addEntry({ role: 'user', content: action })
 
     if (action === 'Describe idea') {
@@ -519,6 +560,54 @@ To capture your idea, I use the concept sheet. Please answer all questions so th
       return
     }
 
+    if (action === 'Generate design') {
+      await addEntry({
+        role: 'assistant',
+        heading: '🎨 Generate design',
+        content: `Do you need help developing your idea? No problem! I will help you by creating templates for specific functions and functional areas.
+
+Before we start, please answer the following questions (skip any that don't apply):
+
+1. **What exactly should be designed?** (e.g., login, onboarding, homepage, dashboard, profile area, roles & rights management, admin area)
+2. **Who uses the function?** (Beginners, advanced users, experts)
+3. **Which problems or needs is the function supposed to solve?**
+4. **Which tasks should be solved in this area?** (e.g., change rights, add users, create dashboard, share element)
+5. **Which specific elements should be present?** (e.g., search field, filter, call-to-action button)
+6. **Are there specific preferences for the arrangement?** (e.g., CTA button at the bottom right)
+7. **Should special design requirements be considered?** (e.g., Accessibility, WCAG, specific colors)
+8. **In what form would you like to receive your proposal?** (Wireframe, mockup, individual screens, flows)
+
+Just type your answers in one message and I'll generate design proposals for you.`,
+        actions: [],
+      })
+      setPendingGenerateDesign(true)
+      return
+    }
+
+    if (action === 'Get design proposals') {
+      await addEntry({ role: 'user', content: action })
+      await addEntry({
+        role: 'assistant',
+        heading: '🖼️ Design proposal',
+        isOutcome: true,
+        content: `Based on the information you entered and the data you shared about your product, I have created design suggestions.
+
+© I based myself on commonly used and recommended design elements.
+
+⚠️ Please note that the suggestions are only generally valid ideas and do not have to be the best solution for your product. Check selected design elements in usability testing and adjust your product if necessary.
+
+Not the right idea in there? No problem! I am happy to help you better adapt the proposal to your ideas. Give me tips and wishes for improvement to generate new designs.`,
+        actions: ['Generate inspiration list', 'Repeat', 'Generate design'],
+      })
+      return
+    }
+
+    if (action === 'Generate inspiration list') {
+      await addEntry({ role: 'user', content: action })
+      await askAI('Generate an inspiration list for the product design based on our discussion. List 5-8 concrete design inspirations with brief descriptions.')
+      return
+    }
+
     await askAI(action)
   }
 
@@ -559,7 +648,10 @@ To capture your idea, I use the concept sheet. Please answer all questions so th
             🎨 Design — complete
           </h2>
           <p className="text-sm leading-relaxed mb-6" style={{ color: '#a0a6bc' }}>
-            You have planned your product and created a first design. The concept sheet and any other documents you created are ready for download.
+            Super! You have gathered enough ideas and carefully evaluated them all. Now you have decided on a solution and can move on to the next phase.
+          </p>
+          <p className="text-sm leading-relaxed mb-2" style={{ color: '#a0a6bc' }}>
+            💡 Tip: Upload results or documents here to be able to access insights at a later stage.
           </p>
           <p className="text-sm leading-relaxed mb-6" style={{ color: '#a0a6bc' }}>
             Are you ready for the next phase?
@@ -602,6 +694,22 @@ To capture your idea, I use the concept sheet. Please answer all questions so th
                     </svg>
                   </button>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {/* Created designs section */}
+          {entries.filter(e => e.isOutcome && (e.heading?.toLowerCase().includes('design') || e.heading?.toLowerCase().includes('proposal'))).length > 0 && (
+            <div className="mb-6">
+              <h3 className="text-sm font-bold mb-3" style={{ color: '#e8eaf0' }}>🎨 Created Designs</h3>
+              <div className="flex flex-col gap-2">
+                {entries
+                  .filter(e => e.isOutcome && (e.heading?.toLowerCase().includes('design') || e.heading?.toLowerCase().includes('proposal')))
+                  .map((e, i) => (
+                    <div key={i} className="rounded-xl px-4 py-3" style={{ background: 'var(--color-surface-2)', border: '1.5px solid var(--color-border)' }}>
+                      <p className="text-sm font-semibold" style={{ color: '#e8eaf0' }}>{e.heading}</p>
+                    </div>
+                  ))}
               </div>
             </div>
           )}
