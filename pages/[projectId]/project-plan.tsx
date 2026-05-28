@@ -636,7 +636,7 @@ const GENERAL_PLAN_PHASES = [
     duration: '2–3 weeks',
     methods: [
       'Create Prototype',
-      'Usability Testing',
+      'Do Usability Testing',
       'Standardized Questionnaire (SUS or QUIS)',
     ],
   },
