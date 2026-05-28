@@ -151,25 +151,14 @@ const buildCompetitorAnalysisHtml = (params: {
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Competitor Analysis Report</title>
     <style>
-      :root {
-        color-scheme: dark;
-        --background: #0e0f1a;
-        --surface: #16182a;
-        --surface-soft: #1c1f35;
-        --text: #e8eaf0;
-        --muted: #aeb4c2;
-        --accent: #6c63ff;
-        --border: rgba(108, 99, 255, 0.24);
-      }
-
       * { box-sizing: border-box; }
       html, body { margin: 0; padding: 0; }
       body {
-        font-family: Inter, Arial, sans-serif;
-        background: var(--background);
-        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        background: #fff;
+        color: #111;
         line-height: 1.6;
-        padding: 40px 24px;
+        padding: 40px 48px;
       }
 
       .page {
@@ -179,31 +168,33 @@ const buildCompetitorAnalysisHtml = (params: {
 
       h1 {
         margin: 0;
-        color: var(--accent);
+        color: #6c63ff;
         font-size: 2rem;
       }
 
       .meta {
         margin: 8px 0 24px;
-        color: var(--muted);
+        color: #888;
       }
 
       .context-box,
       .table-card,
       .analysis-section {
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: 14px;
+        background: #fafafa;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
       }
 
       .context-box {
         margin-bottom: 24px;
-        padding: 18px 20px;
-        border-left: 4px solid var(--accent);
+        padding: 16px 20px;
+        background: #f8f8ff;
+        border-left: 4px solid #6c63ff;
+        color: #444;
       }
 
       .context-box p {
-        margin: 0 0 10px;
+        margin: 0 0 8px;
       }
 
       .context-box p:last-child {
@@ -223,73 +214,67 @@ const buildCompetitorAnalysisHtml = (params: {
 
       th,
       td {
-        padding: 14px 16px;
-        border-bottom: 1px solid var(--border);
+        padding: 12px 14px;
+        border-bottom: 1px solid #e5e7eb;
         text-align: left;
         vertical-align: top;
+        color: #333;
       }
 
       th {
-        background: var(--surface-soft);
-        color: var(--accent);
+        background: #f0f0f8;
+        color: #6c63ff;
         text-transform: uppercase;
         letter-spacing: 0.08em;
-        font-size: 0.8rem;
+        font-size: 0.78rem;
       }
 
       td a {
-        color: var(--accent);
+        color: #6c63ff;
         text-decoration: none;
       }
 
       .analysis-section {
-        margin-bottom: 20px;
-        padding: 20px;
+        margin-bottom: 18px;
+        padding: 18px 20px;
         page-break-inside: avoid;
       }
 
       .analysis-section h2 {
-        margin: 0 0 14px;
-        color: var(--accent);
-        font-size: 0.92rem;
-        letter-spacing: 0.12em;
+        margin: 0 0 12px;
+        color: #6c63ff;
+        font-size: 0.85rem;
+        letter-spacing: 0.1em;
         text-transform: uppercase;
       }
 
       .analysis-section p {
-        margin: 0 0 12px;
+        margin: 0 0 10px;
+        color: #333;
       }
 
       .analysis-section ul {
         margin: 0;
         padding-left: 20px;
+        color: #333;
       }
 
       .analysis-section li + li {
-        margin-top: 8px;
+        margin-top: 6px;
       }
 
       footer {
         margin-top: 32px;
-        padding-top: 18px;
-        border-top: 1px solid var(--border);
-        color: var(--muted);
-        font-size: 0.92rem;
+        padding-top: 16px;
+        border-top: 1px solid #e5e7eb;
+        color: #aaa;
+        font-size: 0.85rem;
       }
 
       @media print {
         @page { margin: 0.6in; }
-        html, body {
-          background: #0e0f1a;
-          -webkit-print-color-adjust: exact;
-          print-color-adjust: exact;
-        }
-        body {
-          padding: 0;
-        }
-        .page {
-          max-width: none;
-        }
+        body { padding: 0; }
+        .page { max-width: none; }
       }
     </style>
   </head>
