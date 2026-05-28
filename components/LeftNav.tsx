@@ -1,24 +1,48 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, useRef } from 'react'
+import Image from 'next/image'
 import { useRouter } from 'next/router'
 import type { Project } from '../types/project'
 import { listProjects } from '../lib/storage'
-import { logout } from '../lib/auth'
+import { logout, getCurrentUser } from '../lib/auth'
 
 export default function LeftNav() {
   const router = useRouter()
   const { projectId } = router.query
   const [projects, setProjects] = useState<Project[]>([])
   const [openProjectId, setOpenProjectId] = useState<string | null>(null)
+  const [profileOpen, setProfileOpen] = useState(false)
+  const profileRef = useRef<HTMLDivElement>(null)
+  const user = typeof window !== 'undefined' ? getCurrentUser() : null
+  const initial = (user?.username?.[0] ?? '?').toUpperCase()
 
   useEffect(() => {
     listProjects().then(ps => setProjects(ps.sort((a, b) => b.createdAt.localeCompare(a.createdAt))))
-  }, [])
+  }, [router.asPath])
 
   useEffect(() => {
     if (typeof projectId === 'string') setOpenProjectId(projectId)
   }, [projectId])
 
-  const openProject = projects.find(p => p.id === openProjectId)
+  // Close profile dropdown when clicking outside
+  useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
+        setProfileOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClick)
+    return () => document.removeEventListener('mousedown', handleClick)
+  }, [])
+
+  const UX_PHASES = new Set(['understand', 'define', 'ideation', 'design', 'testing', 'complete'])
+
+  // Derive the currently-open project object from the id
+  const openProject = projects.find(p => p.id === openProjectId) ?? null
+
+  // Only show UX phases once they've been unlocked — hide them while still locked
+  const visiblePhases = openProject?.phases?.filter(
+    ph => !(UX_PHASES.has(ph.id) && ph.status === 'locked')
+  ) ?? []
 
   function handleLogout() {
     logout()
@@ -31,8 +55,9 @@ export default function LeftNav() {
       style={{ width: 'var(--sidebar-width)', minWidth: 'var(--sidebar-width)' }}
     >
       {/* Logo */}
-      <div className="px-5 py-5 border-b border-border">
-        <span className="text-xl font-bold text-accent tracking-wide">UXORA</span>
+      <div className="px-5 py-4 border-b border-border flex items-center gap-2">
+        <Image src="/logo.png" alt="UXORA" width={32} height={32} />
+        <span className="text-base font-bold text-accent tracking-wide">UXORA</span>
       </div>
 
       {/* Main menu */}
@@ -69,33 +94,191 @@ export default function LeftNav() {
 
             {/* Phase tree for open project */}
             {p.id === openProjectId && openProject && (
-              <div className="ml-4 mb-2">
-                {openProject.phases.map(phase => (
-                  <button
-                    key={phase.id}
-                    onClick={() => phase.status !== 'locked' && router.push(`/${p.id}/${phase.id}`)}
-                    className={`w-full text-left px-3 py-1.5 text-xs rounded flex items-center gap-2
-                      ${phase.status === 'locked' ? 'text-muted cursor-not-allowed' : 'hover:bg-surface-2 text-text'}
-                      ${router.pathname.includes(phase.id) ? 'text-accent' : ''}`}
-                  >
-                    {phase.status === 'done' ? '✓' : phase.status === 'active' ? '●' : '○'}
-                    {phase.label}
-                  </button>
-                ))}
+              <div className="ml-2 mb-2 flex flex-col gap-0.5">
+                {visiblePhases.map(phase => {
+                  const isActive = router.pathname.includes(phase.id)
+                  const isDone = phase.status === 'done'
+                  const isLocked = phase.status === 'locked' && phase.id !== 'kick-off'
+                  const isNavigable = !isLocked
+
+                  return (
+                    <button
+                      key={phase.id}
+                      onClick={() => isNavigable && router.push(`/${p.id}/${phase.id}`)}
+                      className="w-full text-left px-3 py-2.5 rounded-lg flex items-center gap-3 transition-colors"
+                      style={{
+                        cursor: isNavigable ? 'pointer' : 'not-allowed',
+                        background: isActive
+                          ? 'rgba(108,99,255,0.15)'
+                          : isDone
+                            ? 'rgba(52,211,153,0.06)'
+                            : 'transparent',
+                      }}
+                      onMouseEnter={e => {
+                        if (isNavigable && !isActive)
+                          (e.currentTarget as HTMLButtonElement).style.background = 'rgba(255,255,255,0.04)'
+                      }}
+                      onMouseLeave={e => {
+                        (e.currentTarget as HTMLButtonElement).style.background = isActive
+                          ? 'rgba(108,99,255,0.15)'
+                          : isDone
+                            ? 'rgba(52,211,153,0.06)'
+                            : 'transparent'
+                      }}
+                    >
+                      {/* Status icon */}
+                      <span
+                        className="flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-xs"
+                        style={{
+                          background: isDone
+                            ? 'rgba(52,211,153,0.15)'
+                            : isActive
+                              ? 'rgba(108,99,255,0.2)'
+                              : 'transparent',
+                          border: isDone
+                            ? '1.5px solid #34d399'
+                            : isActive
+                              ? '1.5px solid rgba(108,99,255,0.6)'
+                              : isLocked
+                                ? 'none'
+                                : '1.5px solid #3d4257',
+                        }}
+                      >
+                        {isDone ? (
+                          <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
+                            <path d="M1 4L4 7L9 1" stroke="#34d399" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        ) : isActive ? (
+                          <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#6c63ff', display: 'block' }} />
+                        ) : isLocked ? null : (
+                          <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#3d4257', display: 'block' }} />
+                        )}
+                      </span>
+
+                      {/* Label */}
+                      <span
+                        className="text-sm font-medium leading-tight"
+                        style={{
+                          color: isDone
+                            ? '#34d399'
+                            : isActive
+                              ? '#c4c0ff'
+                              : isLocked
+                                ? '#4a4f66'
+                                : '#a0a6bc',
+                        }}
+                      >
+                        {phase.label}
+                      </span>
+                    </button>
+                  )
+                })}
               </div>
             )}
           </div>
         ))}
       </div>
 
-      {/* Footer */}
-      <div className="border-t border-border px-3 py-3">
-        <button
-          onClick={handleLogout}
-          className="w-full text-left px-3 py-2 text-sm rounded hover:bg-surface-2 text-muted"
-        >
-          Sign out
-        </button>
+      {/* Footer — profile + sign out */}
+      <div
+        className="border-t px-3 py-3 flex-shrink-0"
+        style={{ borderColor: 'var(--color-border)' }}
+      >
+        <div className="flex items-center gap-2">
+
+          {/* Profile pill with dropdown */}
+          <div ref={profileRef} className="relative flex-1 min-w-0">
+            <button
+              onClick={() => setProfileOpen(o => !o)}
+              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl transition-colors text-left"
+              style={{ background: profileOpen ? 'var(--color-surface-2)' : 'transparent' }}
+              onMouseEnter={e => { if (!profileOpen) (e.currentTarget as HTMLButtonElement).style.background = 'rgba(255,255,255,0.04)' }}
+              onMouseLeave={e => { if (!profileOpen) (e.currentTarget as HTMLButtonElement).style.background = 'transparent' }}
+            >
+              {/* Avatar */}
+              <span
+                className="flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold"
+                style={{ background: 'var(--color-accent)', color: '#fff' }}
+              >
+                {initial}
+              </span>
+              {/* Username */}
+              <span className="text-sm font-medium truncate flex-1" style={{ color: '#c0c4d6' }}>
+                {user?.username ?? 'Account'}
+              </span>
+              {/* Chevron */}
+              <svg
+                width="14" height="14" viewBox="0 0 24 24" fill="none"
+                className="flex-shrink-0 transition-transform duration-200"
+                style={{
+                  color: '#5a5f78',
+                  transform: profileOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                }}
+              >
+                <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+
+            {/* Dropdown */}
+            {profileOpen && (
+              <div
+                className="absolute bottom-full left-0 mb-2 w-full rounded-xl py-1 overflow-hidden"
+                style={{
+                  background: 'var(--color-surface)',
+                  border: '1px solid var(--color-border)',
+                  boxShadow: '0 8px 24px rgba(0,0,0,0.35)',
+                  minWidth: 180,
+                }}
+              >
+                <div className="px-3 py-2 border-b" style={{ borderColor: 'var(--color-border)' }}>
+                  <p className="text-xs font-semibold" style={{ color: '#e8eaf0' }}>{user?.username}</p>
+                  <p className="text-xs" style={{ color: '#5a5f78' }}>UXORA account</p>
+                </div>
+                {[
+                  { icon: '⚙️', label: 'Settings', onClick: () => {} },
+                  { icon: '🎨', label: 'Appearance', onClick: () => {} },
+                  { icon: '📚', label: 'Library', onClick: () => router.push('/library') },
+                ].map(item => (
+                  <button
+                    key={item.label}
+                    onClick={() => { setProfileOpen(false); item.onClick() }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-sm transition-colors text-left"
+                    style={{ color: '#a0a6bc' }}
+                    onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = 'rgba(255,255,255,0.05)' }}
+                    onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = 'transparent' }}
+                  >
+                    <span className="text-base leading-none">{item.icon}</span>
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Sign out button */}
+          <button
+            onClick={handleLogout}
+            title="Sign out"
+            className="flex-shrink-0 flex items-center justify-center w-8 h-8 rounded-xl transition-colors"
+            style={{ color: '#5a5f78' }}
+            onMouseEnter={e => {
+              (e.currentTarget as HTMLButtonElement).style.color = '#f87171'
+              ;(e.currentTarget as HTMLButtonElement).style.background = 'rgba(248,113,113,0.08)'
+            }}
+            onMouseLeave={e => {
+              (e.currentTarget as HTMLButtonElement).style.color = '#5a5f78'
+              ;(e.currentTarget as HTMLButtonElement).style.background = 'transparent'
+            }}
+          >
+            {/* Sign-out arrow icon */}
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+              <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              <polyline points="16,17 21,12 16,7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              <line x1="21" y1="12" x2="9" y2="12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+
+        </div>
       </div>
     </nav>
   )

@@ -689,7 +689,7 @@ function generateGeneralPlanHTML(projectName?: string): string {
 </html>`
 }
 
-function GeneralPlanView({ projectName }: { projectName?: string }) {
+function GeneralPlanView({ projectName, onStart }: { projectName?: string; onStart: () => void }) {
   function handleDownload() {
     const html = generateGeneralPlanHTML(projectName)
     const win = window.open('', '_blank', 'width=900,height=1000')
@@ -764,7 +764,7 @@ function GeneralPlanView({ projectName }: { projectName?: string }) {
         ))}
       </div>
 
-      {/* Download button */}
+      {/* Action buttons */}
       <div className="flex gap-3 flex-wrap">
         <button
           onClick={handleDownload}
@@ -772,6 +772,13 @@ function GeneralPlanView({ projectName }: { projectName?: string }) {
           style={{ background: 'rgba(108,99,255,0.15)', color: '#6c63ff', border: '1.5px solid rgba(108,99,255,0.4)' }}
         >
           ⬇ Download as PDF
+        </button>
+        <button
+          onClick={onStart}
+          className="flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold"
+          style={{ background: 'var(--color-accent)', color: '#fff' }}
+        >
+          Start your UX process →
         </button>
       </div>
     </div>
@@ -815,6 +822,13 @@ export default function ProjectPlanPage() {
 
   async function handleRedo() {
     await completePhase('project-start')
+  }
+
+  async function handleGeneralStart() {
+    const phases = getRecommendedPhases('full')
+    await appendPhases(phases)
+    const first = phases[0]
+    if (first) await completePhase(first.id)
   }
 
   if (loading || !answersLoaded) {
@@ -907,7 +921,7 @@ export default function ProjectPlanPage() {
             >
               ← Back
             </button>
-            <GeneralPlanView projectName={project?.name} />
+            <GeneralPlanView projectName={project?.name} onStart={handleGeneralStart} />
           </div>
         </div>
       ) : (

@@ -727,15 +727,29 @@ Such insights are important later in product development and heavily influence t
             </div>
           )}
 
-          <button
-            onClick={() => completePhase('define')}
-            className="w-full px-5 py-3 rounded-xl text-sm font-semibold transition-colors"
-            style={{ background: 'var(--color-accent)', color: '#fff' }}
-            onMouseEnter={e => (e.currentTarget.style.background = 'var(--color-accent-hover)')}
-            onMouseLeave={e => (e.currentTarget.style.background = 'var(--color-accent)')}
-          >
-            Start Define Phase →
-          </button>
+          {/* Dynamic next phase button — skip define if not in project phases */}
+          {(() => {
+            const phaseOrder: Array<{ id: string; label: string }> = [
+              { id: 'define', label: 'Define' },
+              { id: 'ideation', label: 'Ideation' },
+              { id: 'design', label: 'Design' },
+              { id: 'testing', label: 'Testing' },
+            ]
+            const next = phaseOrder.find(p => project?.phases.some(ph => ph.id === p.id))
+            const nextId = (next?.id ?? 'define') as import('../../types/project').PhaseId
+            const nextLabel = next?.label ?? 'Define'
+            return (
+              <button
+                onClick={() => completePhase(nextId)}
+                className="w-full px-5 py-3 rounded-xl text-sm font-semibold transition-colors"
+                style={{ background: 'var(--color-accent)', color: '#fff' }}
+                onMouseEnter={e => (e.currentTarget.style.background = 'var(--color-accent-hover)')}
+                onMouseLeave={e => (e.currentTarget.style.background = 'var(--color-accent)')}
+              >
+                Start {nextLabel} Phase →
+              </button>
+            )
+          })()}
         </div>
 
         {/* ── Conversation history ── */}
