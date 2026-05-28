@@ -34,7 +34,6 @@ function buildProjectContext(
 export default function UnderstandPage() {
   const { project, entries, loading, addEntry, updateEntry, replaceEntries, completePhase, projectId } = usePhase('understand')
   const initialized = useRef(false)
-  const [view, setView] = useState<'chat' | 'summary'>('chat')
   const [thinking, setThinking] = useState(false)
   const [pendingResearch, setPendingResearch] = useState<'research' | 'competitors' | null>(null)
   const [pendingCompetitors, setPendingCompetitors] = useState<{ name: string; url: string; description: string }[]>([])
@@ -43,9 +42,6 @@ export default function UnderstandPage() {
 
   useEffect(() => {
     if (loading || !projectId) return
-
-    const phase = project?.phases.find(p => p.id === 'understand')
-    if (phase?.status === 'done') { setView('summary'); return }
 
     if (initialized.current) return
     initialized.current = true
@@ -579,10 +575,29 @@ Such insights are important later in product development and heavily influence t
 
     // Phase completion
     } else if (action === 'Complete Phase' || action === 'Complete Understanding' || action === 'Complete Understand') {
-      setView('summary')
+      await addEntry({ role: 'user', content: 'Complete Phase' })
+      // Determine the correct next phase based on what exists in project
+      const phaseOrder: Array<{ id: string; label: string }> = [
+        { id: 'define', label: 'Define' },
+        { id: 'ideation', label: 'Ideation' },
+        { id: 'design', label: 'Design' },
+        { id: 'testing', label: 'Testing' },
+      ]
+      const next = phaseOrder.find(p => project?.phases.some(ph => ph.id === p.id))
+      const nextLabel = next?.label ?? 'Define'
+      await addEntry({
+        role: 'assistant',
+        heading: '🔍 Understand — complete',
+        content: `Great! You now know the future user and their current natural environment. All open questions are clarified and you can describe your future users in your own words.`,
+        isOutcome: true,
+        actions: [`Start ${nextLabel} Phase`],
+      })
       completePhase().catch(console.error)
-    } else if (action === 'Start Define Phase') {
-      await completePhase('define')
+
+    } else if (/^Start \w+ Phase$/.test(action)) {
+      // "Start Define Phase", "Start Ideation Phase", etc. — navigate without adding a chat message
+      const phaseLabel = action.replace('Start ', '').replace(' Phase', '').toLowerCase() as import('../../types/project').PhaseId
+      await completePhase(phaseLabel)
 
     // Fallback for free-text input
     } else {
@@ -660,107 +675,7 @@ Such insights are important later in product development and heavily influence t
     </div>
   )
 
-  // Summary view: summary card pinned at top, full conversation history below
-  if (view === 'summary') {
-    return (
-      <PhaseLayout
-        phaseId="understand"
-        phaseLabel="Understand"
-        projectName={project?.name}
-        onSend={(text, files) => handleAction(text, files)}
-        inputDisabled={thinking}
-        scrollToTop
-      >
-        {/* ── Inline summary card ── */}
-        <div
-          className="rounded-2xl p-7 mb-8"
-          style={{ background: 'var(--color-surface)', border: '1.5px solid rgba(52,211,153,0.35)' }}
-        >
-          <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl mb-5" style={{ background: 'rgba(52,211,153,0.12)', border: '1px solid rgba(52,211,153,0.3)' }}>
-            ✅
-          </div>
-          <h2 className="text-xl font-bold mb-2" style={{ color: '#e8eaf0' }}>
-            🔍 Understand — complete
-          </h2>
-          <p className="text-sm leading-relaxed mb-6" style={{ color: '#a0a6bc' }}>
-            Excellent work! You've researched your users and their context in depth. You now have a solid foundation for understanding who you are designing for — their needs, problems, and behaviours.
-          </p>
-
-          {summaryInsights.length > 0 && (
-            <div className="mb-6">
-              <h3 className="text-sm font-bold mb-3" style={{ color: '#e8eaf0' }}>💡 Key findings from this phase</h3>
-              <div className="flex flex-col gap-2">
-                {summaryInsights.map((insight, i) => (
-                  <div key={i} className="rounded-xl px-4 py-3" style={{ background: 'var(--color-surface-2)', border: '1.5px solid var(--color-border)' }}>
-                    <p className="text-sm font-semibold mb-1" style={{ color: '#e8eaf0' }}>{insight.heading}</p>
-                    <p className="text-xs leading-relaxed" style={{ color: '#8b91a8' }}>{insight.excerpt}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {summaryArtifacts.length > 0 && (
-            <div className="mb-6">
-              <h3 className="text-sm font-bold mb-3" style={{ color: '#e8eaf0' }}>📎 Created in this phase</h3>
-              <div className="flex flex-col gap-2">
-                {summaryArtifacts.map(art => (
-                  <button
-                    key={art.filename}
-                    onClick={art.onDownload}
-                    className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm transition-colors w-full"
-                    style={{ background: 'var(--color-surface-2)', border: '1.5px solid var(--color-border)', color: '#c0c4d6' }}
-                    onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--color-accent)')}
-                    onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--color-border)')}
-                  >
-                    <span className="text-xl">📄</span>
-                    <div className="text-left flex-1">
-                      <p className="font-medium" style={{ color: '#e8eaf0' }}>{art.filename}</p>
-                      <p className="text-xs" style={{ color: '#8b91a8' }}>{art.label}</p>
-                    </div>
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" className="flex-shrink-0">
-                      <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Dynamic next phase button — skip define if not in project phases */}
-          {(() => {
-            const phaseOrder: Array<{ id: string; label: string }> = [
-              { id: 'define', label: 'Define' },
-              { id: 'ideation', label: 'Ideation' },
-              { id: 'design', label: 'Design' },
-              { id: 'testing', label: 'Testing' },
-            ]
-            const next = phaseOrder.find(p => project?.phases.some(ph => ph.id === p.id))
-            const nextId = (next?.id ?? 'define') as import('../../types/project').PhaseId
-            const nextLabel = next?.label ?? 'Define'
-            return (
-              <button
-                onClick={() => completePhase(nextId)}
-                className="w-full px-5 py-3 rounded-xl text-sm font-semibold transition-colors"
-                style={{ background: 'var(--color-accent)', color: '#fff' }}
-                onMouseEnter={e => (e.currentTarget.style.background = 'var(--color-accent-hover)')}
-                onMouseLeave={e => (e.currentTarget.style.background = 'var(--color-accent)')}
-              >
-                Start {nextLabel} Phase →
-              </button>
-            )
-          })()}
-        </div>
-
-        {/* ── Conversation history ── */}
-        <p className="text-xs font-medium mb-6" style={{ color: '#5a5f78' }}>↓ Conversation history</p>
-        {entries.map(e => (
-          <ChatMessage key={e.id} entry={e} onAction={handleAction} onDownloadReport={handleDownloadReport} />
-        ))}
-        {thinking && <ThinkingDots />}
-      </PhaseLayout>
-    )
-  }
+  const phaseDone = project?.phases.find(p => p.id === 'understand')?.status === 'done'
 
   return (
     <PhaseLayout
@@ -774,6 +689,42 @@ Such insights are important later in product development and heavily influence t
         <ChatMessage key={e.id} entry={e} onAction={handleAction} onDownloadReport={handleDownloadReport} />
       ))}
       {thinking && <ThinkingDots />}
+
+      {/* ── Summary section — shown at bottom when phase is complete ── */}
+      {phaseDone && summaryArtifacts.length > 0 && (
+        <div
+          className="mt-8 rounded-2xl p-6"
+          style={{ background: 'var(--color-surface)', border: '1.5px solid rgba(52,211,153,0.35)' }}
+        >
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl" style={{ background: 'rgba(52,211,153,0.12)', border: '1px solid rgba(52,211,153,0.3)' }}>
+              ✅
+            </div>
+            <h3 className="text-sm font-bold" style={{ color: '#e8eaf0' }}>📎 Created in this phase</h3>
+          </div>
+          <div className="flex flex-col gap-2">
+            {summaryArtifacts.map(art => (
+              <button
+                key={art.filename}
+                onClick={art.onDownload}
+                className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm transition-colors w-full"
+                style={{ background: 'var(--color-surface-2)', border: '1.5px solid var(--color-border)', color: '#c0c4d6' }}
+                onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--color-accent)')}
+                onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--color-border)')}
+              >
+                <span className="text-xl">📄</span>
+                <div className="text-left flex-1">
+                  <p className="font-medium" style={{ color: '#e8eaf0' }}>{art.filename}</p>
+                  <p className="text-xs" style={{ color: '#8b91a8' }}>{art.label}</p>
+                </div>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" className="flex-shrink-0">
+                  <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </PhaseLayout>
   )
 }

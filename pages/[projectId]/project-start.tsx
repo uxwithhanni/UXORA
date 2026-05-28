@@ -3,6 +3,7 @@ import { useRouter } from 'next/router'
 import AppShell from '../../components/AppShell'
 import { usePhase } from '../../lib/usePhase'
 import { saveQuestionnaire } from '../../lib/storage'
+import { derivePlanTier, getRecommendedPhases } from '../../lib/project'
 import localforage from 'localforage'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -902,7 +903,7 @@ function InsufficientModal({ answered, onKickOff, onGeneric, onClose }: {
 
 // ── Main Page ─────────────────────────────────────────────────────────────────
 export default function ProjectStartPage() {
-  const { project, loading, completePhase, addEntry } = usePhase('project-start')
+  const { project, loading, completePhase, addEntry, appendPhases } = usePhase('project-start')
   const router = useRouter()
   const projectId = router.query.projectId as string
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -947,6 +948,9 @@ export default function ProjectStartPage() {
     }
     await saveQuestionnaire(projectId, answers)
     await addEntry({ role: 'user', content: JSON.stringify(answers) })
+    // Unlock recommended phases immediately so they appear in the sidebar
+    const tier = derivePlanTier(answers)
+    await appendPhases(getRecommendedPhases(tier))
     await completePhase('project-plan')
   }
 
