@@ -159,8 +159,7 @@ void iframePrint
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
-const DEFAULT_TESTING_ACTIONS = ['Create Prototype', 'Prepare Usability Testing', 'Complete Phase']
-const STANDARDIZED_QUESTIONNAIRES = ['Learn more about SUS', 'Learn more about UMUX', 'Learn more about NPS', 'Learn more about UEQ', 'Learn more about AttrakDiff']
+const DEFAULT_TESTING_ACTIONS = ['Create Prototype', 'Prepare Usability Testing', 'Complete Testing']
 
 // ─── Page component ──────────────────────────────────────────────────────────
 
@@ -168,6 +167,7 @@ export default function TestingPage() {
   const { project, entries, loading, addEntry, completePhase } = usePhase('testing')
   const [view, setView] = useState<'chat' | 'summary'>('chat')
   const [thinking, setThinking] = useState(false)
+  const [pendingQuestionnaireGoal, setPendingQuestionnaireGoal] = useState(false)
 
   useEffect(() => {
     if (!loading && entries.length === 0) {
@@ -175,19 +175,14 @@ export default function TestingPage() {
         role: 'assistant',
         heading: '🧪 Testing',
         isAdapted: true,
-        content: `Let's go! 🏁
+        content: `Testing is used to put your prototype to the test and gather feedback from potential users. It's about identifying usability issues, getting feedback on your ideas, and iterating on your design.
 
-You've designed your product — now it's time to validate it with real users.
+Testing typically takes about 3–4 weeks, but very much depends on your approach and the number of test participants.
 
-The goal of the Testing phase is to find problems early, before expensive development, and gather evidence that your design actually works.
-
-**Tips**
-• Test with 5 users — you'll find ~85% of usability issues
-• Watch what users *do*, not just what they say
-• Stay neutral: you're testing the product, not the user
+💡 Tip: Always test with real users! Even if they are not your target group, they will give you valuable feedback.
 
 How would you like to start?`,
-        actions: ['Create Prototype', 'Prepare Usability Testing', 'Complete Phase'],
+        actions: ['Create Prototype', 'Prepare Usability Testing', 'Complete Testing'],
       })
     }
   }, [loading, entries.length])
@@ -250,6 +245,20 @@ How would you like to start?`,
       return
     }
 
+    // pendingQuestionnaireGoal: treat next action as the goal text
+    if (pendingQuestionnaireGoal) {
+      setPendingQuestionnaireGoal(false)
+      await addEntry({ role: 'user', content: action })
+      await addEntry({
+        role: 'assistant',
+        heading: '📝 Build your questionnaire',
+        content: `Based on your goal: "${action}", select which building blocks to include:`,
+        showUsabilityQuestionnaire: true,
+        actions: [],
+      })
+      return
+    }
+
     // Usability questionnaire submission
     if (action.startsWith('__usabilitySubmit__:')) {
       try {
@@ -270,7 +279,7 @@ The questionnaire doesn't fit? Use the input field to describe changes, or gener
           researchContent: buildUsabilityQuestionnaireHtml(blocks, project?.name ?? 'Untitled Project'),
           researchLabel: 'Usability_Questionnaire.pdf',
           isOutcome: true,
-          actions: ['Moderate Usability Testing', 'Evaluate Usability Testing', 'Generate Questionnaire'],
+          actions: ['Moderate Usability Testing', 'Analyze Usability Testing', 'Generate questionnaire'],
         })
       } catch {
         await addEntry({ role: 'assistant', heading: '⚠️ Error', content: 'Could not generate the questionnaire. Please try again.', actions: DEFAULT_TESTING_ACTIONS })
@@ -284,22 +293,24 @@ The questionnaire doesn't fit? Use the input field to describe changes, or gener
       await addEntry({
         role: 'assistant',
         heading: '🖼️ Create Prototype',
-        isAdapted: true,
-        content: `A prototype lets you test your design before writing a single line of production code. The key is to use just enough fidelity to get real feedback.
+        isOutcome: true,
+        content: `A prototype is a simplified version of your future product. It helps you quickly test your idea with real users before investing too much time in development.
 
-**Recommended tools based on your project**
-• **Figma** (figma.com) — Industry-standard interactive prototypes, collaborative, free tier available
-• **Marvel** (marvelapp.com) — Quickly link static screens into clickable flows
-• **Balsamiq** — Low-fidelity wireframes, great for early concept testing
-• **Paper prototyping** — Fastest of all: sketch screens on paper, photograph, test
+**Fidelity levels**
+• **Low-fidelity (Lo-Fi):** Simple sketches or paper prototypes. Quick and cheap. Good for testing basic concepts.
+• **Mid-fidelity:** Wireframes with basic interactions. Good for testing navigation and task flows.
+• **High-fidelity (Hi-Fi):** Looks close to the final product. Good for detailed usability testing.
 
-**Fidelity guide**
-• Early stage: paper sketches or low-fi wireframes
-• Concept validation: mid-fi wireframes (greyscale, no final copy)
-• Usability testing: high-fi clickable prototype with final visuals
+**Recommended Tools**
+• **Balsamiq** — Lo-fi wireframes, fast and easy
+• **Marvel** — Fast prototyping from sketches or images
+• **Proto.io** — Interactive prototypes without coding
+• **Figma** — Industry standard. Wireframes, mockups, and prototypes
+• **Adobe XD** — Design and prototyping tool
+• **Sketch** — Mac-only design and prototyping
 
-**Tip:** Match fidelity to your question. Testing navigation? Low-fi is enough. Testing microcopy and visual hierarchy? Go high-fi.`,
-        actions: ['Prepare Usability Testing', 'Moderate Usability Testing', 'Evaluate Usability Testing', 'Complete Phase'],
+Do you need help selecting a tool or getting started? I am happy to help!`,
+        actions: ['Prepare Usability Testing', 'Complete Testing'],
       })
       return
     }
@@ -308,140 +319,229 @@ The questionnaire doesn't fit? Use the input field to describe changes, or gener
       await addEntry({
         role: 'assistant',
         heading: '📋 Prepare Usability Testing',
-        isAdapted: true,
-        content: `Preparation is the most important part of a usability test. A well-prepared test produces clear, actionable findings.
+        isOutcome: true,
+        content: `Proper preparation makes usability testing more effective and helps you get meaningful results.
 
-**Recommended methods**
-• Moderated in-person testing
-• Moderated remote testing (Zoom + screen share)
-• Unmoderated remote testing (Maze, UserTesting.com)
-• Guerrilla testing (quick, informal, in public)
+**6 steps to prepare your test**
 
-**Preparation checklist**
-1. Define 2–4 test goals — what specific questions must you answer?
-2. Recruit 5–8 participants matching your target group
-3. Prepare a test script with tasks and a moderator guide
-4. Create or select a questionnaire (SUS, custom)
-5. Pilot test with 1 person before the main sessions
+1. **Define your research goals** — What do you want to find out? What questions should be answered?
+2. **Create test tasks** — What tasks should participants complete? Make them realistic and specific.
+3. **Select your test object** — What will you test? A prototype, a live product, a competitor product?
+4. **Recruit participants** — Aim for 5–8 participants per round of testing. More is not always better.
+5. **Choose your testing environment** — Remote, in-person, or moderated? Each has trade-offs.
+6. **Select your methods** — Which testing methods best fit your goals?
 
-Do you want me to explain any of the methods in more detail?`,
-        actions: ['Select Standardized Questionnaire', 'Generate Questionnaire', 'Moderate Usability Testing', 'Complete Phase'],
+**Testing methods you can use:**`,
+        actions: ['Think-aloud', 'Task-Success-Rate', 'System Usability Scale', 'Remote Usability Testing', 'A/B Testing', 'Choose standardized questionnaire', 'Generate questionnaire', 'Moderate Usability Testing', 'Analyze Usability Testing', 'Complete Testing'],
       })
       return
     }
 
-    if (action === 'Select Standardized Questionnaire') {
+    if (action === 'Think-aloud') {
       await addEntry({
         role: 'assistant',
-        heading: '📊 Select Standardized Questionnaire',
-        content: `Standardized questionnaires give you validated, comparable scores across tests. Choose based on what you want to measure.
+        heading: '💬 Think-aloud Protocol',
+        isOutcome: true,
+        content: `In think-aloud testing, participants verbalize their thoughts while using your product. This gives you a real-time window into their mental model.
 
-**SUS — System Usability Scale** · 10 items · ~2 min
-The gold standard for usability. Gives a score 0–100. Widely used, well-researched. Best for: most digital products.
+**How to run it:**
+• Ask participants to say what they see, think, and do while completing tasks
+• As the moderator, stay quiet — only intervene if they get completely stuck
+• Record sessions for later analysis
 
-**UMUX — Usability Metric for User Experience** · 4 items · ~1 min
-A shorter, validated alternative to SUS. Correlates highly with SUS. Best for: quick check-ins, time-constrained tests.
+**When to use it:** Best for discovering why users struggle, not just where.
 
-**NPS — Net Promoter Score** · 1 item · ~30 sec
-Measures likelihood to recommend (0–10). Simple but limited. Best for: loyalty and satisfaction snapshots.
-
-**UEQ — User Experience Questionnaire** · 26 items · ~5 min
-Measures 6 dimensions: attractiveness, perspicuity, efficiency, dependability, stimulation, novelty. Best for: in-depth UX evaluation.
-
-**AttrakDiff** · 28 items · ~5 min
-Measures pragmatic quality (usability) and hedonic quality (appeal). Best for: comparing before/after redesigns.
-
-Want me to explain any of these in more detail, or would you like to build a custom questionnaire?`,
-        actions: [...STANDARDIZED_QUESTIONNAIRES, 'Generate Questionnaire', 'Moderate Usability Testing'],
+**Tip:** Practice think-aloud with a short warm-up task before the main test.`,
+        actions: ['Task-Success-Rate', 'Generate questionnaire', 'Moderate Usability Testing'],
       })
       return
     }
 
-    if (action === 'Generate Questionnaire') {
+    if (action === 'Task-Success-Rate') {
       await addEntry({
         role: 'assistant',
-        content: '',
-        showUsabilityQuestionnaire: true,
+        heading: '✅ Task Success Rate',
+        isOutcome: true,
+        content: `Task success rate measures how many participants successfully complete a given task.
+
+**How to calculate:**
+Success Rate = (Tasks completed / Total task attempts) × 100
+
+**How to run it:**
+• Define clear tasks with measurable success criteria
+• Record whether each participant completed the task (binary: success / fail)
+• Also measure time-on-task for efficiency insights
+
+**Benchmark:** 70–80% success rate is a common target for usable products.`,
+        actions: ['Think-aloud', 'Generate questionnaire', 'Moderate Usability Testing'],
       })
+      return
+    }
+
+    if (action === 'System Usability Scale') {
+      await addEntry({
+        role: 'assistant',
+        heading: '📊 System Usability Scale (SUS)',
+        isOutcome: true,
+        content: `SUS is a 10-question standardized questionnaire measuring perceived usability.
+
+**Scoring:**
+• Responses are on a 5-point Likert scale
+• A score above 68 is considered above average
+• 80+ is excellent
+
+**When to use it:** After a usability test session. Takes less than 5 minutes to complete.
+
+Use the "Generate questionnaire" option to create an individual questionnaire with SUS integrated.`,
+        actions: ['Generate questionnaire', 'Moderate Usability Testing'],
+      })
+      return
+    }
+
+    if (action === 'Remote Usability Testing') {
+      await addEntry({
+        role: 'assistant',
+        heading: '🌐 Remote Usability Testing',
+        isOutcome: true,
+        content: `Test with participants anywhere in the world, without needing a lab or physical presence.
+
+**Types:**
+• **Moderated remote:** You facilitate via video call (Zoom, Teams, Google Meet)
+• **Unmoderated remote:** Participants complete tasks independently with a tool
+
+**Tools for unmoderated testing:**
+• Maze — task flows and usability testing
+• Lookback — session recording
+• UserTesting — participant panel + recording
+
+**Advantages:** Large geographic reach, lower cost, flexible scheduling`,
+        actions: ['Generate questionnaire', 'Moderate Usability Testing'],
+      })
+      return
+    }
+
+    if (action === 'A/B Testing') {
+      await addEntry({
+        role: 'assistant',
+        heading: '🆎 A/B Testing',
+        isOutcome: true,
+        content: `A/B testing compares two versions of a design to see which performs better on a specific metric.
+
+**How to run it:**
+• Show version A to one group, version B to another
+• Measure a specific metric (conversion rate, task completion, clicks)
+• Ensure groups are large enough for statistical significance
+
+**When to use it:** Best for comparing specific design decisions with measurable outcomes.
+
+**Tip:** Only change one variable at a time — otherwise you won't know what caused the difference.`,
+        actions: ['Generate questionnaire', 'Moderate Usability Testing'],
+      })
+      return
+    }
+
+    if (action === 'Choose standardized questionnaire' || action === 'Select Standardized Questionnaire') {
+      await addEntry({
+        role: 'assistant',
+        heading: '📋 Standardized Questionnaires',
+        isOutcome: true,
+        content: `Standardized questionnaires help you measure usability in a reliable and comparable way.
+
+**SUS — System Usability Scale** (10 questions)
+The most widely used questionnaire. Quick and reliable. Score of 68+ = above average.
+
+**UMUX-Lite** (2 questions)
+Ultra-short usability measure. Correlates well with SUS. Good for longitudinal studies.
+
+**UEQ — User Experience Questionnaire** (26 questions, either-or format)
+Measures classic usability plus hedonic quality (stimulation, attractiveness).
+
+**QUIS — Questionnaire for User Interface Satisfaction** (27 questions)
+Comprehensive. Covers screen design, terminology, feedback, and learning.
+
+**AttrakDiff** 
+Measures pragmatic and hedonic qualities. Good for emotional aspects of UX.
+
+**SUPR-Q — Standardized User Experience Percentile Rank Questionnaire**
+Designed for websites. Covers usability, trust, loyalty, and appearance.
+
+**NASA-TLX — Task Load Index** (6 questions)
+Measures workload, not usability. Good for task-heavy interfaces.
+
+**SEQ — Single Ease Question** (1 question, 7-point scale)
+"How difficult was this task?" — super lightweight, post-task measure.
+
+**NPS — Net Promoter Score** (1 question)
+"How likely are you to recommend this?" — measures loyalty, not usability per se.
+
+Use the "Generate questionnaire" option to create an individual questionnaire with any of these integrated.`,
+        actions: ['Generate questionnaire', 'Moderate Usability Testing', 'Analyze Usability Testing'],
+      })
+      return
+    }
+
+    if (action === 'Generate questionnaire' || action === 'Generate Questionnaire') {
+      await addEntry({
+        role: 'assistant',
+        heading: '📝 Generate Questionnaire',
+        content: 'What do you want to find out in your interview or testing? Please describe your goals so I can suggest the best questionnaire building blocks.',
+        actions: [],
+      })
+      setPendingQuestionnaireGoal(true)
       return
     }
 
     if (action === 'Moderate Usability Testing') {
       await addEntry({
         role: 'assistant',
-        heading: '🎙️ Moderate Usability Testing',
+        heading: '🎤 Moderate Usability Testing',
         isOutcome: true,
-        content: `Moderation is a skill. Your goal is to learn, not to help.
+        content: `A good moderation ensures high-quality results. Here are 7 steps to prepare yourself:
 
-**Before the session**
-• Send participants an intro email with time, format, and consent info
-• Prepare your test script and questionnaires
-• Test your recording setup (if applicable)
+1. **Prepare yourself** — Know the tasks and the prototype well before the test
+2. **Prepare the environment** — Set up the testing space (equipment, recording tools, prototype access)
+3. **Welcome the participant** — Explain the goal: you are testing the product, not the person
+4. **Explain think-aloud** — Ask participants to verbalize their thoughts during the test
+5. **Complete a warm-up task** — Start with a simple task to make participants comfortable
+6. **Conduct the test** — Observe, take notes, don't lead or help (unless they're completely stuck)
+7. **Close the session** — Thank the participant, ask for final thoughts, collect any questionnaires
 
-**Opening the session**
-1. Welcome the participant and explain the format
-2. Emphasise: "We're testing the product, not you — there are no wrong answers"
-3. Ask them to think aloud throughout
-4. Obtain verbal or written consent to record
-
-**During the session**
-• Follow your script — give tasks one at a time
-• Do NOT help when participants are stuck — observe and note
-• Ask "What are you thinking?" if they go silent
-• Note: what they say, what they do, where they hesitate or get confused
-• Keep sessions to 30–60 minutes
-
-**After each task**
-• Ask the post-task rating question
-• Note your observations before moving on
-
-**Closing**
-• Administer the SUS or other questionnaire
-• Ask open feedback questions
-• Thank the participant`,
-        actions: ['Evaluate Usability Testing', 'Prepare Usability Testing', 'Complete Phase'],
+💡 Don't take negative results personally. Every problem you discover is a chance to improve your product!`,
+        actions: ['Analyze Usability Testing', 'Complete Testing'],
       })
       return
     }
 
-    if (action === 'Evaluate Usability Testing') {
+    if (action === 'Analyze Usability Testing' || action === 'Evaluate Usability Testing') {
       await addEntry({
         role: 'assistant',
-        heading: '🔍 Evaluate Usability Testing',
+        heading: '🔍 Analyze Usability Testing',
         isOutcome: true,
-        content: `You've run your tests — now turn observations into insights.
+        content: `Analyzing test results helps you turn raw observations into actionable insights.
 
-**Step 1: Compile findings**
-Collect all notes, recordings, and questionnaire scores in one place.
+**7 steps for analysis**
 
-**Step 2: Calculate your SUS score** (if used)
-For each participant: (sum of odd-numbered items − 5) + (25 − sum of even-numbered items), then × 2.5.
-Average across all participants. Scores above 68 are above average; above 80 is excellent.
+1. **Collect all observations** — Gather notes, recordings, and questionnaire data from all sessions
+2. **Cluster findings** — Group similar observations using affinity mapping. Look for patterns.
+3. **Evaluate and prioritize** — Which issues occurred most often? Which had the biggest impact?
+4. **Derive insights** — What do the patterns tell you about user needs or pain points?
+5. **Answer your research questions** — Go back to your original goals. What did you learn?
+6. **Define action items** — Turn insights into concrete design changes or further research needs
+7. **Communicate findings** — Share results with your team through a report or presentation
 
-**Step 3: Rate severity**
-• 🔴 Critical — blocks the user completely
-• 🟠 Serious — causes significant struggle or error
-• 🟡 Minor — causes minor annoyance or confusion
-
-**Step 4: Cluster by theme**
-Group findings using affinity mapping. Look for patterns across participants.
-
-**Step 5: Prioritise fixes**
-Address critical and serious issues before the next design iteration.
-
-**Tip:** Upload your test notes or SUS scores and UXORA can help you identify patterns and calculate your final score.`,
-        actions: ['Complete Phase', 'Prepare Usability Testing', 'Moderate Usability Testing'],
+💡 Tip: Use affinity mapping (sticky notes, Miro) to cluster observations visually.`,
+        actions: ['Complete Testing'],
       })
       return
     }
 
-    if (action === 'Complete Phase' || action === 'Complete Development Process') {
+    if (action === 'Complete Testing' || action === 'Complete Phase' || action === 'Complete Development Process') {
       setView('summary')
       completePhase().catch(console.error)
       return
     }
 
-    // All standardized questionnaire deep-dives and freetext → AI
+    // Freetext → AI
     await askAI(action)
   }
 
@@ -479,7 +579,7 @@ Address critical and serious issues before the next design iteration.
             🧪 Testing — complete
           </h2>
           <p className="text-sm leading-relaxed mb-6" style={{ color: '#a0a6bc' }}>
-            Fantastic — you've completed the Testing phase! You now have a validated prototype, usability test results, and a prioritised list of improvements. This marks the end of your Design Thinking cycle.
+            Super! You have successfully developed your idea user-centered through all phases. You have not only gathered important insights, but implemented them thoughtfully in your design.
           </p>
 
           {summaryInsights.length > 0 && (
@@ -496,7 +596,40 @@ Address critical and serious issues before the next design iteration.
             </div>
           )}
 
+          {entries.filter(e => e.researchContent && e.heading?.toLowerCase().includes('questionnaire')).length > 0 && (
+            <div className="mb-6">
+              <h3 className="text-sm font-bold mb-3" style={{ color: '#e8eaf0' }}>📋 Created Questionnaires</h3>
+              <div className="flex flex-col gap-2">
+                {entries
+                  .filter(e => e.researchContent && e.heading?.toLowerCase().includes('questionnaire'))
+                  .map((e, i) => (
+                    <div key={i} className="rounded-xl px-4 py-3 flex items-center justify-between" style={{ background: 'var(--color-surface-2)', border: '1.5px solid var(--color-border)' }}>
+                      <p className="text-sm font-semibold" style={{ color: '#e8eaf0' }}>{e.heading ?? 'Questionnaire'}</p>
+                      <button
+                        onClick={() => {
+                          if (e.researchContent) {
+                            const blob = new Blob([e.researchContent], { type: 'text/html' })
+                            const url = URL.createObjectURL(blob)
+                            const a = document.createElement('a')
+                            a.href = url
+                            a.download = 'QuestionnaireUsabilityTesting.html'
+                            a.click()
+                            URL.revokeObjectURL(url)
+                          }
+                        }}
+                        className="flex items-center gap-1 text-xs px-3 py-1 rounded-lg"
+                        style={{ background: 'rgba(108,99,255,0.15)', color: '#6c63ff', border: '1px solid rgba(108,99,255,0.3)' }}
+                      >
+                        ⬇ Download
+                      </button>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-col gap-3">
+            <p className="text-sm text-center" style={{ color: '#a0a6bc' }}>Are you ready to complete the full process?</p>
             <button
               onClick={() => completePhase('complete')}
               className="w-full px-5 py-3 rounded-xl text-sm font-semibold transition-colors"
@@ -504,7 +637,7 @@ Address critical and serious issues before the next design iteration.
               onMouseEnter={e => (e.currentTarget.style.background = 'var(--color-accent-hover)')}
               onMouseLeave={e => (e.currentTarget.style.background = 'var(--color-accent)')}
             >
-              Complete Development Process →
+              Complete the process →
             </button>
             <button
               onClick={() => setView('chat')}
