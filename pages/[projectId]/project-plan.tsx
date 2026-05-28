@@ -6,6 +6,7 @@ import { derivePlanTier, getRecommendedPhases } from '../../lib/project'
 import { computeHints } from '../../lib/hints'
 import type { PlanTier } from '../../lib/project'
 import type { ProjectHint } from '../../lib/hints'
+import localforage from 'localforage'
 
 // ── Duration helpers ──────────────────────────────────────────────────────────
 const DURATION_LABELS = ['6 weeks', '3 months', '6 months', '1 year', '2+ years']
@@ -581,7 +582,7 @@ const GENERAL_PLAN_PHASES = [
     label: 'Understand',
     emoji: '🔍',
     goal: 'Understand your users, their needs, and the problem space.',
-    duration: '2–3 weeks',
+    duration: '3–4 weeks',
     methods: [
       'User Research',
       'User Interviews',
@@ -607,7 +608,7 @@ const GENERAL_PLAN_PHASES = [
     label: 'Ideation',
     emoji: '💡',
     goal: 'Generate and explore creative solutions to the defined problem.',
-    duration: '1–2 weeks',
+    duration: '~2 weeks (incl. preparation and analysis of results)',
     methods: [
       'Ideation Workshop',
       'Brainstorming',
@@ -622,7 +623,7 @@ const GENERAL_PLAN_PHASES = [
     label: 'Design',
     emoji: '🎨',
     goal: 'Translate ideas into concrete design artefacts.',
-    duration: '2–4 weeks',
+    duration: '2–3 weeks (wireframes ~2 weeks; longer if mock-ups needed)',
     methods: [
       'Concept Sheet',
       'Value Proposition Canvas',
@@ -633,7 +634,7 @@ const GENERAL_PLAN_PHASES = [
     label: 'Testing',
     emoji: '🧪',
     goal: 'Validate your design with real users and iterate.',
-    duration: '2–3 weeks',
+    duration: '4–5 weeks (prototype + prepare + moderate + analyze)',
     methods: [
       'Create Prototype',
       'Do Usability Testing',
@@ -795,10 +796,19 @@ export default function ProjectPlanPage() {
 
   useEffect(() => {
     if (!projectId) return
-    getQuestionnaire(projectId).then(a => {
-      const filled = a !== null && typeof a === 'object' && Object.keys(a).length > 0
-      setHasQuestionnaire(filled)
-      setAnswers(filled ? a : {})
+    Promise.all([
+      getQuestionnaire(projectId),
+      localforage.getItem<boolean>(`generic-plan:${projectId}`),
+    ]).then(([a, isGeneric]) => {
+      if (isGeneric) {
+        setHasQuestionnaire(false)
+        setShowGeneralPlan(true)
+        setAnswers({})
+      } else {
+        const filled = a !== null && typeof a === 'object' && Object.keys(a).length > 0
+        setHasQuestionnaire(filled)
+        setAnswers(filled ? a : {})
+      }
       setAnswersLoaded(true)
     })
   }, [projectId])
