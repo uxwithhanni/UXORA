@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react'
 import { useRouter } from 'next/router'
 import AppShell from '../../components/AppShell'
 import { usePhase } from '../../lib/usePhase'
-import { saveQuestionnaire } from '../../lib/storage'
+import { saveQuestionnaire, saveProject } from '../../lib/storage'
 import { derivePlanTier, getRecommendedPhases } from '../../lib/project'
 import localforage from 'localforage'
 
@@ -908,9 +908,17 @@ export default function ProjectStartPage() {
   const projectId = router.query.projectId as string
   const scrollRef = useRef<HTMLDivElement>(null)
 
+  // step: 'name' → 'choice' → 'questionnaire'
+  const [step, setStep] = useState<'name' | 'choice' | 'questionnaire'>('name')
+  const [projectName, setProjectName] = useState('')
   const [blockIndex, setBlockIndex] = useState(0)
   const [answers, setAnswers] = useState<Answers>({})
   const [showInsufficient, setShowInsufficient] = useState(false)
+
+  // Pre-fill name from existing project once loaded
+  useEffect(() => {
+    if (project?.name) setProjectName(project.name)
+  }, [project?.name])
 
   const currentBlock = BLOCKS[blockIndex]
   const isLastBlock = blockIndex === BLOCKS.length - 1
@@ -918,6 +926,16 @@ export default function ProjectStartPage() {
 
   function scrollToTop() {
     if (scrollRef.current) scrollRef.current.scrollTop = 0
+  }
+
+  async function handleSaveName() {
+    const name = projectName.trim()
+    if (!name) return
+    if (project) {
+      await saveProject({ ...project, name, updatedAt: new Date().toISOString() })
+    }
+    setStep('choice')
+    scrollToTop()
   }
 
   function setAnswer(qId: string, val: string | string[]) {
@@ -984,18 +1002,112 @@ export default function ProjectStartPage() {
       >
         <div className="max-w-xl mx-auto w-full">
 
-          {/* Header */}
-          <div className="mb-8">
-            <h1 className="text-2xl font-bold mb-1.5" style={{ color: '#e8eaf0' }}>
-              Project Start
-            </h1>
-            <p className="text-sm" style={{ color: '#8b91a8' }}>
-              Help UXORA understand your project so we can build a plan that truly fits.
-            </p>
-          </div>
+          {/* ── Step: Project Name ── */}
+          {step === 'name' && (
+            <>
+              <div className="mb-8">
+                <h1 className="text-2xl font-bold mb-1.5" style={{ color: '#e8eaf0' }}>Welcome to UXORA 👋</h1>
+                <p className="text-sm" style={{ color: '#8b91a8' }}>Let's start by giving your project a name.</p>
+              </div>
+              <div
+                className="rounded-2xl p-8 mb-6"
+                style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}
+              >
+                <label className="block text-sm font-semibold mb-3" style={{ color: '#e8eaf0' }}>
+                  Project name
+                </label>
+                <input
+                  type="text"
+                  value={projectName}
+                  onChange={e => setProjectName(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter') handleSaveName() }}
+                  placeholder="e.g. My App, Customer Portal, …"
+                  autoFocus
+                  className="w-full px-4 py-3 rounded-xl text-sm outline-none"
+                  style={{
+                    background: 'var(--color-surface-2)',
+                    border: '1.5px solid var(--color-border)',
+                    color: '#e8eaf0',
+                  }}
+                  onFocus={e => (e.currentTarget.style.borderColor = 'var(--color-accent)')}
+                  onBlur={e => (e.currentTarget.style.borderColor = 'var(--color-border)')}
+                />
+              </div>
+              <button
+                onClick={handleSaveName}
+                disabled={!projectName.trim()}
+                className="w-full px-6 py-3 rounded-xl text-sm font-semibold"
+                style={{
+                  background: projectName.trim() ? 'var(--color-accent)' : 'var(--color-surface-2)',
+                  color: projectName.trim() ? '#fff' : '#5a5f78',
+                  cursor: projectName.trim() ? 'pointer' : 'not-allowed',
+                }}
+              >
+                Continue →
+              </button>
+            </>
+          )}
 
-          {/* Progress */}
-          <ProgressBar current={blockIndex} total={BLOCKS.length} />
+          {/* ── Step: Plan Type Choice ── */}
+          {step === 'choice' && (
+            <>
+              <div className="mb-8">
+                <h1 className="text-2xl font-bold mb-1.5" style={{ color: '#e8eaf0' }}>How would you like to plan?</h1>
+                <p className="text-sm" style={{ color: '#8b91a8' }}>
+                  Choose between a personalised individual plan or a ready-made generic plan.
+                </p>
+              </div>
+              <div className="flex flex-col gap-4">
+                <button
+                  onClick={() => { setStep('questionnaire'); scrollToTop() }}
+                  className="rounded-2xl p-6 text-left"
+                  style={{ background: 'var(--color-surface)', border: '1.5px solid rgba(108,99,255,0.4)', cursor: 'pointer' }}
+                  onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--color-accent)')}
+                  onMouseLeave={e => (e.currentTarget.style.borderColor = 'rgba(108,99,255,0.4)')}
+                >
+                  <div className="flex items-center gap-3 mb-2">
+                    <span className="text-2xl">📋</span>
+                    <h2 className="text-base font-bold" style={{ color: '#e8eaf0' }}>Individual Project Plan</h2>
+                  </div>
+                  <p className="text-sm" style={{ color: '#8b91a8' }}>
+                    Answer a few questions about your project. UXORA generates a personalised plan tailored to your scope, team, and timeline.
+                  </p>
+                </button>
+
+                <button
+                  onClick={handleGenericPlan}
+                  className="rounded-2xl p-6 text-left"
+                  style={{ background: 'var(--color-surface)', border: '1.5px solid var(--color-border)', cursor: 'pointer' }}
+                  onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--color-accent)')}
+                  onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--color-border)')}
+                >
+                  <div className="flex items-center gap-3 mb-2">
+                    <span className="text-2xl">🗺️</span>
+                    <h2 className="text-base font-bold" style={{ color: '#e8eaf0' }}>Generic Project Plan</h2>
+                  </div>
+                  <p className="text-sm" style={{ color: '#8b91a8' }}>
+                    Get a ready-made 5-phase design thinking plan (Understand → Define → Ideation → Design → Testing) with recommended methods. No configuration needed.
+                  </p>
+                </button>
+              </div>
+            </>
+          )}
+
+          {/* ── Step: Questionnaire ── */}
+          {step === 'questionnaire' && (
+            <>
+              {/* Header */}
+              <div className="mb-8">
+                <h1 className="text-2xl font-bold mb-1.5" style={{ color: '#e8eaf0' }}>
+                  Project Start
+                </h1>
+                <p className="text-sm" style={{ color: '#8b91a8' }}>
+                  Help UXORA understand your project so we can build a plan that truly fits.
+                </p>
+              </div>
+
+              {/* Progress */}
+              <ProgressBar current={blockIndex} total={BLOCKS.length} />
 
           {/* Block Card */}
           <div
@@ -1105,6 +1217,8 @@ export default function ProjectStartPage() {
                 </button>
               </div>
             </div>
+          )}
+            </>
           )}
 
         </div>
