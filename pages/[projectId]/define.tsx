@@ -251,8 +251,7 @@ export default function DefinePage() {
 • Empathy Map
 
 Do you want me to go into specific methods? No problem, I am happy to help you use methods purposefully and implement them.`,
-        checkboxList: INITIAL_METHODS,
-        checkboxAction: 'Continue',
+        learnMoreActions: ['Persona', 'Problem Statement', 'POV Statement', 'User Story', 'Job-to-be-done', 'Storyboard', 'Customer Journey Map', 'Empathy Map', 'Affinity Map'],
         actions: ['Create persona template', 'Generate user stories', 'Generate problem statements', 'Complete Define'],
       },
     ]).catch(console.error)
@@ -382,11 +381,11 @@ Think of an important name that stays in your memory and reflects the activity o
 **Fictional user**
 A persona is intended to fictitiously represent a user group. Make sure that the fictional character does not resemble a specific user too closely.
 
+Your template will include: **Image**, **Basic data**, **Demographic data**, **Goals and Needs**, **Pain Points & Challenges**, and optionally **User context**, **Motivation & point of view**, **Behavior & Usage Patterns**, and **Quote or Motto**.
+
 If you want, I can create pre-filled personas for you based on your research and interviews.
 
 How would you like to proceed?`,
-        checkboxList: PERSONA_FIELDS,
-        checkboxAction: 'Fill template with your information',
         actions: ['Fill template with your information', 'Generate template'],
       })
     } else if (action === 'Create User Journey template') {
@@ -397,11 +396,11 @@ How would you like to proceed?`,
         heading: '🗺️ Create User Journey Template',
         content: `Do you need help creating your user journeys? No problem! I am happy to help you develop at least some starting points.
 
+Your template will include: **Phases**, **Touchpoints**, **Channels and platforms**, **Emotions & Thoughts**, and optionally **Duration**.
+
 If you want, I can create pre-filled user journeys for you, based on your research and interviews.
 
 How would you like to proceed?`,
-        checkboxList: USER_JOURNEY_FIELDS,
-        checkboxAction: 'Fill template with your information',
         actions: ['Fill template with your information', 'Generate template'],
       })
     } else if (action === 'Create Customer Journey Map template') {
@@ -412,11 +411,11 @@ How would you like to proceed?`,
         heading: '🗺️ Create Customer Journey Map Template',
         content: `Do you need help creating your Customer Journey Map? No problem! I am happy to help you develop at least some starting points.
 
+Your template will include: **Phases**, **Touchpoints**, **Channels and platforms**, **Emotions & Thoughts**, **Pain points**, and optionally **Duration** and **Stakeholder & responsible persona**.
+
 If you want, I can create pre-filled customer journey maps for you, based on your research and interviews.
 
 How would you like to proceed?`,
-        checkboxList: CUSTOMER_JOURNEY_FIELDS,
-        checkboxAction: 'Fill template with your information',
         actions: ['Fill template with your information', 'Generate template'],
       })
     } else if (action === 'Generate user stories') {
