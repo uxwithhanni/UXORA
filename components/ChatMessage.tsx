@@ -1,5 +1,5 @@
 import React, { useRef } from 'react'
-import type { ChatEntry } from '../types/project'
+import type { ChatEntry, DesignQuestionnaireAnswers } from '../types/project'
 import ConfidenceBadge from './ConfidenceBadge'
 import AdaptedBanner from './AdaptedBanner'
 import ActionButtons from './ActionButtons'
@@ -7,6 +7,7 @@ import PhaseContent from './PhaseContent'
 import QuestionnaireCard from './QuestionnaireCard'
 import ConceptSheetQuestionnaire from './ConceptSheetQuestionnaire'
 import UsabilityQuestionnaire from './UsabilityQuestionnaire'
+import DesignQuestionnaire from './DesignQuestionnaire'
 import OutcomeActions from './OutcomeActions'
 import CompetitorLinks from './CompetitorLinks'
 import CheckboxCard from './CheckboxCard'
@@ -33,6 +34,22 @@ function downloadHtml(htmlContent: string, filename: string) {
 export default function ChatMessage({ entry, onAction, onDownloadReport }: Props) {
   const isAssistant = entry.role === 'assistant'
   const ref = useRef<HTMLDivElement>(null)
+  const specCardRef = useRef<HTMLDivElement>(null)
+
+  async function downloadSpecAsPng() {
+    const el = specCardRef.current
+    if (!el) return
+    try {
+      const { toPng } = await import('html-to-image')
+      const dataUrl = await toPng(el, { cacheBust: true, backgroundColor: '#0e0f1a' })
+      const link = document.createElement('a')
+      link.download = (entry.researchLabel ?? 'design-spec').replace(/\.pdf$/i, '.png')
+      link.href = dataUrl
+      link.click()
+    } catch (err) {
+      console.error('PNG export failed', err)
+    }
+  }
 
   return (
     <div ref={ref} data-role={entry.role} className={`mb-6 ${isAssistant ? '' : 'flex justify-end'}`}>
@@ -49,6 +66,13 @@ export default function ChatMessage({ entry, onAction, onDownloadReport }: Props
             <UsabilityQuestionnaire
               onSubmit={(blocks) => onAction(`__usabilitySubmit__:${JSON.stringify(blocks)}`)}
               onSkip={() => onAction('Moderate Usability Testing')}
+            />
+          ) : entry.showDesignQuestionnaire ? (
+            <DesignQuestionnaire
+              onSubmit={(answers: DesignQuestionnaireAnswers) =>
+                onAction(`__designSubmit__:${JSON.stringify(answers)}`)
+              }
+              onSkip={() => onAction('Get design proposals')}
             />
           ) : entry.showQuestionnaire ? (
             <QuestionnaireCard onAction={onAction} />
@@ -130,6 +154,25 @@ export default function ChatMessage({ entry, onAction, onDownloadReport }: Props
                   </button>
                 )}
 
+                {/* PNG download for design spec outputs */}
+                {entry.isDesignSpec && (
+                  <div ref={specCardRef} style={{ marginTop: 4 }}>
+                    <button
+                      onClick={downloadSpecAsPng}
+                      className="flex items-center gap-2 mt-1 mb-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors"
+                      style={{
+                        background: 'rgba(108,99,255,0.12)',
+                        border: '1.5px solid rgba(108,99,255,0.35)',
+                        color: 'var(--color-accent)',
+                      }}
+                      onMouseEnter={e => (e.currentTarget.style.borderColor = 'rgba(108,99,255,0.7)')}
+                      onMouseLeave={e => (e.currentTarget.style.borderColor = 'rgba(108,99,255,0.35)')}
+                    >
+                      🖼️ Download as PNG
+                    </button>
+                  </div>
+                )}
+
                 {entry.checkboxList && entry.checkboxList.length > 0 && (
                   <CheckboxCard
                     items={entry.checkboxList}
@@ -144,8 +187,8 @@ export default function ChatMessage({ entry, onAction, onDownloadReport }: Props
                 {entry.isOutcome && (
                   <OutcomeActions content={entry.content} onRepeat={() => onAction('__repeat__')} />
                 )}
-                {entry.actions && (entry.actions.length > 0 || (entry.learnMoreActions && entry.learnMoreActions.length > 0)) && (
-                  <ActionButtons actions={entry.actions ?? []} learnMoreActions={entry.learnMoreActions} onAction={onAction} />
+                {entry.actions && (entry.actions.length > 0 || (entry.learnMoreActions && entry.learnMoreActions.length > 0) || (entry.deeperActions && entry.deeperActions.length > 0)) && (
+                  <ActionButtons actions={entry.actions ?? []} learnMoreActions={entry.learnMoreActions} deeperActions={entry.deeperActions} onAction={onAction} />
                 )}
 
                 {entry.reportType && entry.researchContent && (
