@@ -50,10 +50,15 @@ export interface ChatEntry {
   isAdapted?: boolean
   actions?: string[]
   learnMoreActions?: string[]
+  /** Third action row — shown between Learn More and Continue, labeled "Go deeper" */
+  deeperActions?: string[]
   isOutcome?: boolean
   showQuestionnaire?: boolean
   showConceptQuestionnaire?: boolean
   showUsabilityQuestionnaire?: boolean
+  showDesignQuestionnaire?: boolean
+  /** When true, renders a Download as PNG button using html-to-image */
+  isDesignSpec?: boolean
   /** Competitive analysis competitor list with clickable links */
   competitorLinks?: CompetitorLink[]
   /** Intro text shown above competitor list */
@@ -101,6 +106,18 @@ export interface ConceptSheetAnswers {
   technicalDependencies: string
   assumptions: string
   risks: string
+}
+
+export interface DesignQuestionnaireAnswers {
+  whatToDesign: string
+  whoUsesIt: string
+  problemsToSolve: string
+  tasksInArea: string
+  specificElements: string
+  arrangementPreferences: string
+  designRequirements: string
+  proposalForm: string
+  useStyleGuide: 'yes' | 'no' | ''
 }
 
 export interface UsabilityBlocks {
