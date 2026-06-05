@@ -15,7 +15,7 @@ export default function LibraryPage() {
     listLibraryItems().then(setItems)
   }, [])
 
-  const projects = [...new Set(items.map(i => i.projectName))]
+  const projects = Array.from(new Set(items.map(i => i.projectName)))
 
   const filtered = items.filter(item => {
     const matchSearch = !search || item.filename.toLowerCase().includes(search.toLowerCase()) || item.keywords.some(k => k.toLowerCase().includes(search.toLowerCase()))

@@ -16,7 +16,12 @@ export default function LeftNav() {
   const initial = (user?.username?.[0] ?? '?').toUpperCase()
 
   useEffect(() => {
-    listProjects().then(ps => setProjects(ps.sort((a, b) => b.createdAt.localeCompare(a.createdAt))))
+    function load() {
+      listProjects().then(ps => setProjects(ps.sort((a, b) => b.createdAt.localeCompare(a.createdAt))))
+    }
+    load()
+    window.addEventListener('uxora:project-updated', load)
+    return () => window.removeEventListener('uxora:project-updated', load)
   }, [router.asPath])
 
   useEffect(() => {
@@ -39,10 +44,8 @@ export default function LeftNav() {
   // Derive the currently-open project object from the id
   const openProject = projects.find(p => p.id === openProjectId) ?? null
 
-  // Only show UX phases once they've been unlocked — hide them while still locked
-  const visiblePhases = openProject?.phases?.filter(
-    ph => !(UX_PHASES.has(ph.id) && ph.status === 'locked')
-  ) ?? []
+  // Show ALL phases — including locked/upcoming ones so user can see the full roadmap
+  const visiblePhases = openProject?.phases ?? []
 
   function handleLogout() {
     logout()
@@ -86,7 +89,7 @@ export default function LeftNav() {
         {projects.slice(0, 10).map(p => (
           <div key={p.id}>
             <button
-              onClick={() => { setOpenProjectId(p.id === openProjectId ? null : p.id); router.push(`/${p.id}/project-start`) }}
+              onClick={() => setOpenProjectId(p.id === openProjectId ? null : p.id)}
               className={`w-full text-left px-3 py-2 text-sm rounded hover:bg-surface-2 text-text ${p.id === openProjectId ? 'bg-surface-2 text-accent' : ''}`}
             >
               {p.name}
@@ -98,21 +101,24 @@ export default function LeftNav() {
                 {visiblePhases.map(phase => {
                   const isActive = router.pathname.includes(phase.id)
                   const isDone = phase.status === 'done'
-                  const isLocked = phase.status === 'locked' && phase.id !== 'kick-off'
-                  const isNavigable = !isLocked
+                  const isLocked = phase.status === 'locked'
+                  const isNavigable = true
+                  const isCurrent = openProject?.currentPhase === phase.id && !isDone && !isActive
 
                   return (
                     <button
                       key={phase.id}
                       onClick={() => isNavigable && router.push(`/${p.id}/${phase.id}`)}
-                      className="w-full text-left px-3 py-2.5 rounded-lg flex items-center gap-3 transition-colors"
+                      className="w-full text-left px-3 py-2 rounded-lg flex items-center gap-3 transition-colors"
                       style={{
-                        cursor: isNavigable ? 'pointer' : 'not-allowed',
+                        cursor: isNavigable ? 'pointer' : 'default',
                         background: isActive
                           ? 'rgba(108,99,255,0.15)'
-                          : isDone
-                            ? 'rgba(52,211,153,0.06)'
-                            : 'transparent',
+                          : isCurrent
+                            ? 'rgba(108,99,255,0.07)'
+                            : isDone
+                              ? 'rgba(52,211,153,0.06)'
+                              : 'transparent',
                       }}
                       onMouseEnter={e => {
                         if (isNavigable && !isActive)
@@ -121,14 +127,16 @@ export default function LeftNav() {
                       onMouseLeave={e => {
                         (e.currentTarget as HTMLButtonElement).style.background = isActive
                           ? 'rgba(108,99,255,0.15)'
-                          : isDone
-                            ? 'rgba(52,211,153,0.06)'
-                            : 'transparent'
+                          : isCurrent
+                            ? 'rgba(108,99,255,0.07)'
+                            : isDone
+                              ? 'rgba(52,211,153,0.06)'
+                              : 'transparent'
                       }}
                     >
                       {/* Status icon */}
                       <span
-                        className="flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-xs"
+                        className="flex-shrink-0 w-4 h-4 rounded-full flex items-center justify-center"
                         style={{
                           background: isDone
                             ? 'rgba(52,211,153,0.15)'
@@ -140,35 +148,48 @@ export default function LeftNav() {
                             : isActive
                               ? '1.5px solid rgba(108,99,255,0.6)'
                               : isLocked
-                                ? 'none'
-                                : '1.5px solid #3d4257',
+                                ? '1.5px solid #3d4466'
+                                : '1.5px solid #555a7a',
                         }}
                       >
                         {isDone ? (
-                          <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
+                          <svg width="8" height="7" viewBox="0 0 10 8" fill="none">
                             <path d="M1 4L4 7L9 1" stroke="#34d399" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                           </svg>
                         ) : isActive ? (
-                          <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#6c63ff', display: 'block' }} />
-                        ) : isLocked ? null : (
-                          <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#3d4257', display: 'block' }} />
+                          <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#6c63ff', display: 'block' }} />
+                        ) : isLocked ? (
+                          <span style={{ width: 4, height: 4, borderRadius: '50%', background: '#3d4466', display: 'block' }} />
+                        ) : (
+                          <span style={{ width: 4, height: 4, borderRadius: '50%', background: '#555a7a', display: 'block' }} />
                         )}
                       </span>
 
                       {/* Label */}
                       <span
-                        className="text-sm font-medium leading-tight"
+                        className="text-xs font-medium leading-tight flex items-center gap-1.5 flex-1"
                         style={{
                           color: isDone
                             ? '#34d399'
                             : isActive
                               ? '#c4c0ff'
                               : isLocked
-                                ? '#4a4f66'
+                                ? '#6b7099'
                                 : '#a0a6bc',
                         }}
                       >
                         {phase.label}
+                        {isCurrent && (
+                          <span
+                            className="inline-block rounded"
+                            style={{ background: 'rgba(108,99,255,0.25)', color: '#9d96ff', fontSize: 9, padding: '1px 5px', lineHeight: '14px' }}
+                          >
+                            Continue
+                          </span>
+                        )}
+                        {isLocked && (
+                          <span style={{ fontSize: 9, color: '#4a5075', marginLeft: 'auto' }}>upcoming</span>
+                        )}
                       </span>
                     </button>
                   )

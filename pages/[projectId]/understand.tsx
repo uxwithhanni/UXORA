@@ -4,10 +4,35 @@ import ChatMessage from '../../components/ChatMessage'
 import { downloadQuestionnaire } from '../../components/QuestionnaireCard'
 import { usePhase } from '../../lib/usePhase'
 import { getQuestionnaire, saveProject } from '../../lib/storage'
-import { stripMarkdown } from '../../lib/stripMarkdown'
+import { generatePersonaPptx, generateCustomerJourneyMapPptx } from '../../lib/exportPptx'
 import type { ChatEntry } from '../../types/project'
+import type { CheckboxItem } from '../../types/project'
 
 const CONTENT_VERSION_DATE = '2026-05-26T08:48:00.000Z'
+
+const PERSONA_FIELDS: CheckboxItem[] = [
+  { id: 'basic-data', label: 'Basic data (name, age, role)', checked: true },
+  { id: 'goals', label: 'Goals & Needs', checked: true },
+  { id: 'pain-points', label: 'Pain Points & Challenges', checked: true },
+  { id: 'quote', label: 'Quote or Motto', checked: true },
+  { id: 'behaviour', label: 'Behavior & Usage Patterns', checked: false },
+  { id: 'motivation', label: 'Motivation & Point of View', checked: false },
+  { id: 'context', label: 'User Context', checked: false },
+]
+
+const CUSTOMER_JOURNEY_FIELDS: CheckboxItem[] = [
+  { id: 'phases', label: 'Customer Phases', checked: true },
+  { id: 'touchpoints', label: 'Customer Touchpoints', checked: true },
+  { id: 'emotions', label: 'Customer Emotions', checked: true },
+  { id: 'pain-points', label: 'Pain Points', checked: true },
+  { id: 'stakeholders', label: 'Internal Stakeholders', checked: false },
+  { id: 'backend', label: 'Backend Processes', checked: false },
+  { id: 'opportunities', label: 'Opportunities for Improvement', checked: false },
+]
+
+function getDefaultChecked(fields: CheckboxItem[]): string[] {
+  return fields.filter(f => f.checked).map(f => f.id)
+}
 
 function buildProjectContext(
   projectName: string,
@@ -37,6 +62,8 @@ export default function UnderstandPage() {
   const [thinking, setThinking] = useState(false)
   const [pendingResearch, setPendingResearch] = useState<'research' | 'competitors' | null>(null)
   const [pendingCompetitors, setPendingCompetitors] = useState<{ name: string; url: string; description: string }[]>([])
+  const [templateType, setTemplateType] = useState<'personas' | 'customer-journey-maps' | null>(null)
+  const [selectedFields, setSelectedFields] = useState<string[]>([])
 
   // ─── Init ───────────────────────────────────────────────────────────────────
 
@@ -129,8 +156,81 @@ Just type your answers and I'll start searching right away.`,
     }, 400)
   }
 
+  async function handleGenerateTemplate(selectedIds: string[]) {
+    const fields = selectedIds.length > 0 ? selectedIds : selectedFields
+    setSelectedFields(fields)
+    await addEntry({ role: 'user', content: 'Generate template' })
+
+    if (templateType === 'personas') {
+      generatePersonaPptx(fields)
+      await addEntry({
+        role: 'assistant',
+        heading: '👤 Persona Template downloaded',
+        content: `Your persona template has been downloaded as **Persona_Template.pptx** (landscape format).\n\nOpen it in PowerPoint, Keynote, or Google Slides to fill in your persona details.\n\nIf you'd like pre-filled personas generated from your research, use "Generate personas from input" instead.`,
+        actions: ['Generate personas from input', 'Create Customer Journey Map', 'Complete User Research'],
+      })
+    } else if (templateType === 'customer-journey-maps') {
+      generateCustomerJourneyMapPptx(fields)
+      await addEntry({
+        role: 'assistant',
+        heading: '🧭 Customer Journey Map Template downloaded',
+        content: `Your customer journey map template has been downloaded as **CustomerJourneyMap_Template.pptx** (landscape format).\n\nFill in each phase column with the relevant touchpoints, emotions, pain points, and opportunities.`,
+        actions: ['Complete User Research'],
+      })
+    }
+  }
+
+  async function callUnderstandPersonasAPI() {
+    setThinking(true)
+    try {
+      const context = buildProjectContext(project?.name ?? '', null, project?.researchResults)
+      const res = await fetch('/api/define', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'personas',
+          userInput: 'Generate personas based on the research and project context',
+          projectContext: context,
+          selectedFields: selectedFields.length > 0 ? selectedFields : getDefaultChecked(PERSONA_FIELDS),
+        }),
+      })
+      if (!res.ok) throw new Error(await res.text())
+      const data = await res.json()
+      await addEntry({
+        role: 'assistant',
+        heading: data.heading ?? '👤 Personas',
+        content: data.content ?? '',
+        isOutcome: true,
+        actions: ['Create Customer Journey Map', 'Complete User Research'],
+      })
+    } catch (err) {
+      await addEntry({
+        role: 'assistant',
+        heading: '⚠️ Could not generate personas',
+        content: `There was an error generating personas. Please check your API configuration or try again.\n\n${err instanceof Error ? err.message : String(err)}`,
+        actions: ['Create Customer Journey Map', 'Complete User Research'],
+      })
+    } finally {
+      setThinking(false)
+    }
+  }
+
   async function handleAction(action: string, files: File[] = []) {
     void files // file uploads reserved for future use
+
+    // Handle checkbox template generation (sent as "__checkbox:ActionName:id1,id2,...")
+    if (action.startsWith('__checkbox:')) {
+      const parts = action.split(':')
+      const checkboxAction = parts[1]
+      const selectedIds = parts[2] ? parts[2].split(',').filter(Boolean) : []
+      if (checkboxAction === 'Generate persona template' || checkboxAction === 'Generate CJM template') {
+        await handleGenerateTemplate(selectedIds)
+        return
+      }
+      // Other checkbox actions fall through to normal handling
+      await handleAction(checkboxAction, files)
+      return
+    }
 
     // If user typed a reply to a "need more info" prompt, retry the pending flow with their input
     if (pendingResearch) {
@@ -271,7 +371,6 @@ Just type your answers and I'll start searching right away.`,
       await addEntry({
         role: 'assistant',
         heading: '👥 Understand Users',
-        isAdapted: true,
         content: `Let's start! 🏁 Since you want to develop your product in a user-centric way, it is essential to know and understand the user and their needs. Products are often developed based on assumptions and conjectures that frequently fail to reflect reality. Therefore, it is crucial to speak directly with your future users — ideally as early as possible.
 
 ⏱️ Allow several weeks for the preparation, execution, and evaluation phases if you wish to interact with your users in person.
@@ -316,6 +415,13 @@ The first step involves establishing contact with the user. This can be done eit
         actions: ['Create User Interviews', 'Understand Usage Context', 'Complete Phase'],
       })
     } else if (action === 'Create User Interviews' || action === 'Create User Interviews →') {
+      await addEntry({
+        role: 'assistant',
+        heading: '📋 User Interview Guide',
+        content: `ℹ️ **This is a generic interview guide template.** The questions below are a starting point — adapt them to your specific project, user group, and research goals before conducting your interviews.\n\nBased on what you've set up in this project, some questions may already be more relevant than others. Add, remove, or rephrase as needed.`,
+        actions: ['Show questionnaire'],
+      })
+    } else if (action === 'Show questionnaire') {
       await addEntry({ role: 'assistant', showQuestionnaire: true, content: '' })
 
     // Usage Context & Research
@@ -323,7 +429,6 @@ The first step involves establishing contact with the user. This can be done eit
       await addEntry({
         role: 'assistant',
         heading: '🗺️ Understand Usage Context',
-        isAdapted: true,
         content: `Understanding the usage context means researching the environment, situation, and circumstances in which your product will be used.`,
         learnMoreActions: ['Contextual Observation', 'Competitor Analysis', 'Market Research'],
         actions: ['Start Research', 'Complete Phase'],
@@ -534,7 +639,7 @@ Such insights are important later in product development and heavily influence t
         content: `Affinity Clustering helps you organise large amounts of qualitative interview data into meaningful thematic groups.\n\n**Why it works**\nClustering reveals patterns that would otherwise be invisible across dozens of observations.\n\n**How to run it**\n• Write each observation on a separate card\n• Group related cards — let patterns emerge naturally\n• Label each cluster with a clear theme\n• Look for clusters appearing across many participants — these are your strongest signals`,
         isOutcome: true,
         learnMoreActions: ['User Journey Mapping', 'Empathy Mapping'],
-        actions: ['Create Personas', 'Create Customer Journey Map', 'Complete User Research'],
+        actions: ['Complete User Research'],
       })
     } else if (action === 'User Journey Mapping') {
       await addEntry({
@@ -543,7 +648,7 @@ Such insights are important later in product development and heavily influence t
         content: `A User Journey Map visualises the steps a user takes to accomplish a goal — including thoughts, feelings, and pain points at each stage.\n\n**Why it works**\nTransforms raw data into a narrative the whole team can understand.\n\n**How to run it**\n• Define a specific scenario (e.g. "first-time onboarding")\n• List stages: Awareness → Discovery → Onboarding → Regular Use\n• For each stage: what does the user do, think, feel, what pain points exist?\n• Mark moments of highest friction — these are your design opportunities`,
         isOutcome: true,
         learnMoreActions: ['Affinity Clustering', 'Empathy Mapping'],
-        actions: ['Create Personas', 'Create Customer Journey Map', 'Complete User Research'],
+        actions: ['Complete User Research'],
       })
     } else if (action === 'Empathy Mapping') {
       await addEntry({
@@ -552,49 +657,79 @@ Such insights are important later in product development and heavily influence t
         content: `An Empathy Map captures what a user says, thinks, does, and feels.\n\n**Why it works**\nBridges the gap between raw data and actionable insight. Makes it easy to step into the user's perspective.\n\n**How to run it**\n• Create one empathy map per user type\n• Fill in four quadrants: **Says** / **Thinks** / **Does** / **Feels**\n• Add **Pains** and **Gains** at the bottom\n• Use direct quotes from interviews wherever possible`,
         isOutcome: true,
         learnMoreActions: ['Affinity Clustering', 'User Journey Mapping'],
-        actions: ['Create Personas', 'Create Customer Journey Map', 'Complete User Research'],
+        actions: ['Complete User Research'],
       })
     } else if (action === 'Create Personas') {
+      setTemplateType('personas')
+      setSelectedFields(getDefaultChecked(PERSONA_FIELDS))
       await addEntry({
         role: 'assistant',
         heading: '👤 Create Personas',
-        content: `A persona is a semi-fictional representation of your ideal user, built from research data.\n\n**What to include**\n• Name, age, role, brief background\n• Goals and motivations\n• Frustrations and pain points\n• Tech savviness and behaviour patterns\n• A representative quote\n\n💡 2–4 personas are usually enough. More dilutes focus.`,
-        isOutcome: true,
-        learnMoreActions: ['User Journey Mapping', 'Empathy Mapping'],
-        actions: ['Create Customer Journey Map', 'Complete User Research'],
+        content: `A persona is a semi-fictional representation of your ideal user, built from research data.\n\nYou have two options:\n• **Generate a blank template** — download a PPTX template to fill in yourself\n• **Generate personas from your input** — I'll create pre-filled personas based on your research and interviews`,
+        checkboxList: PERSONA_FIELDS,
+        checkboxAction: 'Generate persona template',
+        actions: ['Generate personas from input'],
       })
+    } else if (action === 'Generate persona template') {
+      // handled via handleGenerateTemplate below — checkboxAction triggers it
+    } else if (action === 'Generate personas from input') {
+      await addEntry({ role: 'user', content: 'Generate personas from input' })
+      await callUnderstandPersonasAPI()
     } else if (action === 'Create Customer Journey Map') {
+      setTemplateType('customer-journey-maps')
+      setSelectedFields(getDefaultChecked(CUSTOMER_JOURNEY_FIELDS))
       await addEntry({
         role: 'assistant',
-        heading: '🗺️ Create Customer Journey Map',
-        content: `A Customer Journey Map shows the end-to-end experience of your user from first awareness to long-term use.\n\n**Key sections to map**\n• **Stages:** Awareness → Consideration → Onboarding → Regular Use → Loyalty\n• **Touchpoints:** Where does the user encounter your product?\n• **Actions:** What does the user do at each stage?\n• **Thoughts & Feelings:** What are they thinking and feeling?\n• **Pain Points & Opportunities:** Where do they struggle, and what can be improved?`,
-        isOutcome: true,
-        learnMoreActions: ['Affinity Clustering', 'Empathy Mapping'],
+        heading: '🧭 Create Customer Journey Map',
+        content: `A Customer Journey Map shows the end-to-end experience of your user from first awareness to long-term use.\n\nSelect the fields you want to include in your template:`,
+        checkboxList: CUSTOMER_JOURNEY_FIELDS,
+        checkboxAction: 'Generate CJM template',
         actions: ['Complete User Research'],
       })
 
     // Phase completion
     } else if (action === 'Complete Phase' || action === 'Complete Understanding' || action === 'Complete Understand') {
       await addEntry({ role: 'user', content: 'Complete Phase' })
-      // Determine the correct next phase based on what exists in project
-      const phaseOrder: Array<{ id: string; label: string }> = [
-        { id: 'define', label: 'Define' },
-        { id: 'ideation', label: 'Ideation' },
-        { id: 'design', label: 'Design' },
-        { id: 'testing', label: 'Testing' },
-      ]
-      const next = phaseOrder.find(p => project?.phases.some(ph => ph.id === p.id))
+
+      // Determine next phase dynamically
+      const phaseList = project?.phases ?? []
+      const understandIdx = phaseList.findIndex(p => p.id === 'understand')
+      const next = understandIdx >= 0
+        ? phaseList.slice(understandIdx + 1).find(p => p.status !== 'done')
+        : undefined
       const nextLabel = next?.label ?? 'Define'
+
+      // Build summary from outcome entries
+      const outcomeEntries = entries.filter(e => e.isOutcome && e.role === 'assistant')
+      const artifactEntries = outcomeEntries.filter(e => e.researchLabel)
+      const insightEntries = outcomeEntries.filter(e => !e.researchLabel && e.heading && e.content.length > 20)
+
+      const summaryLines: string[] = [
+        `Great! You now know the future user and their current natural environment. All open questions are clarified and you can describe your future users in your own words.`,
+        ``,
+      ]
+      if (artifactEntries.length > 0) {
+        summaryLines.push(`**📎 Created in this phase**`)
+        artifactEntries.forEach(e => summaryLines.push(`• ${e.researchLabel}`))
+        summaryLines.push(``)
+      }
+      if (insightEntries.length > 0) {
+        summaryLines.push(`**💡 Key outputs**`)
+        insightEntries.slice(0, 5).forEach(e => summaryLines.push(`• ${e.heading}`))
+        summaryLines.push(``)
+      }
+      summaryLines.push(`Ready to move on to the next phase?`)
+
       await addEntry({
         role: 'assistant',
         heading: '🔍 Understand — complete',
-        content: `Great! You now know the future user and their current natural environment. All open questions are clarified and you can describe your future users in your own words.`,
+        content: summaryLines.join('\n'),
         isOutcome: true,
         actions: [`Start ${nextLabel} Phase`],
       })
       completePhase().catch(console.error)
 
-    } else if (/^Start \w+ Phase$/.test(action)) {
+    } else if (/^Start .+ Phase$/.test(action)) {
       // "Start Define Phase", "Start Ideation Phase", etc. — navigate without adding a chat message
       const phaseLabel = action.replace('Start ', '').replace(' Phase', '').toLowerCase() as import('../../types/project').PhaseId
       await completePhase(phaseLabel)
@@ -609,50 +744,6 @@ Such insights are important later in product development and heavily influence t
       })
     }
   }
-
-  // ─── Collect summary artifacts ──────────────────────────────────────────────
-
-  const summaryArtifacts = React.useMemo(() => {
-    const arts: Array<{ label: string; filename: string; onDownload: () => void }> = []
-    entries.forEach(e => {
-      if (e.researchContent && e.researchLabel) {
-        const html = e.researchContent
-        const label = e.researchLabel
-        arts.push({
-          label: e.heading ?? label,
-          filename: label.replace(/\s+/g, '_') + '.pdf',
-          onDownload: () => {
-            const iframe = document.createElement('iframe')
-            iframe.style.cssText = 'position:fixed;top:-9999px;left:-9999px;width:800px;height:1px;border:none;'
-            document.body.appendChild(iframe)
-            const doc = iframe.contentDocument ?? iframe.contentWindow?.document
-            if (!doc) return
-            doc.open(); doc.write(html); doc.close()
-            setTimeout(() => {
-              iframe.contentWindow?.print()
-              setTimeout(() => { try { document.body.removeChild(iframe) } catch {} }, 2000)
-            }, 400)
-          },
-        })
-      }
-    })
-    if (entries.length > 0) {
-      arts.push({ label: 'User interview questionnaire', filename: 'User_Interview_Questionnaire.pdf', onDownload: downloadQuestionnaire })
-    }
-    return arts
-  }, [entries])
-
-  const summaryInsights = React.useMemo(() =>
-    entries
-      .filter(e => e.isOutcome && !e.researchContent)
-      .map(e => ({
-        heading: e.heading ?? 'Finding',
-        excerpt: (() => {
-          const plain = stripMarkdown(e.content)
-          return plain.length > 120 ? plain.slice(0, 120).trimEnd() + '…' : plain
-        })(),
-      }))
-  , [entries])
 
   // ─── Thinking dots ──────────────────────────────────────────────────────────
 
@@ -675,8 +766,6 @@ Such insights are important later in product development and heavily influence t
     </div>
   )
 
-  const phaseDone = project?.phases.find(p => p.id === 'understand')?.status === 'done'
-
   return (
     <PhaseLayout
       phaseId="understand"
@@ -689,42 +778,6 @@ Such insights are important later in product development and heavily influence t
         <ChatMessage key={e.id} entry={e} onAction={handleAction} onDownloadReport={handleDownloadReport} />
       ))}
       {thinking && <ThinkingDots />}
-
-      {/* ── Summary section — shown at bottom when phase is complete ── */}
-      {phaseDone && summaryArtifacts.length > 0 && (
-        <div
-          className="mt-8 rounded-2xl p-6"
-          style={{ background: 'var(--color-surface)', border: '1.5px solid rgba(52,211,153,0.35)' }}
-        >
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl" style={{ background: 'rgba(52,211,153,0.12)', border: '1px solid rgba(52,211,153,0.3)' }}>
-              ✅
-            </div>
-            <h3 className="text-sm font-bold" style={{ color: '#e8eaf0' }}>📎 Created in this phase</h3>
-          </div>
-          <div className="flex flex-col gap-2">
-            {summaryArtifacts.map(art => (
-              <button
-                key={art.filename}
-                onClick={art.onDownload}
-                className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm transition-colors w-full"
-                style={{ background: 'var(--color-surface-2)', border: '1.5px solid var(--color-border)', color: '#c0c4d6' }}
-                onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--color-accent)')}
-                onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--color-border)')}
-              >
-                <span className="text-xl">📄</span>
-                <div className="text-left flex-1">
-                  <p className="font-medium" style={{ color: '#e8eaf0' }}>{art.filename}</p>
-                  <p className="text-xs" style={{ color: '#8b91a8' }}>{art.label}</p>
-                </div>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" className="flex-shrink-0">
-                  <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
     </PhaseLayout>
   )
 }

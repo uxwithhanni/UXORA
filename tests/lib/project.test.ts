@@ -12,8 +12,8 @@ test('createProject uses provided name', () => {
   expect(p.name).toBe('My App')
 })
 
-test('getPhases returns ordered phase list starting with project-start and ending with complete', () => {
+test('getPhases returns the initial phases starting with project-start and ending with project-plan', () => {
   const phases = getPhases()
   expect(phases[0].id).toBe('project-start')
-  expect(phases[phases.length - 1].id).toBe('complete')
+  expect(phases[phases.length - 1].id).toBe('project-plan')
 })

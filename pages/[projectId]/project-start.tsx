@@ -915,10 +915,16 @@ export default function ProjectStartPage() {
   const [answers, setAnswers] = useState<Answers>({})
   const [showInsufficient, setShowInsufficient] = useState(false)
 
-  // Pre-fill name from existing project once loaded
+  // Pre-fill name from existing project once loaded, and skip name step if name already set
+  const stepInitialized = useRef(false)
   useEffect(() => {
-    if (project?.name) setProjectName(project.name)
-  }, [project?.name])
+    if (!project || stepInitialized.current) return
+    stepInitialized.current = true
+    if (project.name) {
+      setProjectName(project.name)
+      setStep('choice')
+    }
+  }, [project])
 
   const currentBlock = BLOCKS[blockIndex]
   const isLastBlock = blockIndex === BLOCKS.length - 1
@@ -1052,7 +1058,9 @@ export default function ProjectStartPage() {
           {step === 'choice' && (
             <>
               <div className="mb-8">
-                <h1 className="text-2xl font-bold mb-1.5" style={{ color: '#e8eaf0' }}>How would you like to plan?</h1>
+                <h1 className="text-2xl font-bold mb-1.5" style={{ color: '#e8eaf0' }}>
+                  {project?.name ? `${project.name} — Project Setup` : 'How would you like to plan?'}
+                </h1>
                 <p className="text-sm" style={{ color: '#8b91a8' }}>
                   Choose between a personalised individual plan or a ready-made generic plan.
                 </p>

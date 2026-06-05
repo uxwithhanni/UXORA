@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import Image from 'next/image'
 import { useRouter } from 'next/router'
 import { login, getCurrentUser } from '../lib/auth'
 
@@ -24,7 +25,7 @@ export default function LoginPage() {
     <div className="min-h-screen bg-bg flex items-center justify-center">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-accent">UXORA</h1>
+          <Image src="/logo.png" alt="UXORA" width={120} height={120} className="mx-auto mb-4" priority />
           <p className="text-muted mt-2 text-sm">AI-powered design thinking coach</p>
         </div>
         <div className="bg-surface border border-border rounded-2xl p-8">

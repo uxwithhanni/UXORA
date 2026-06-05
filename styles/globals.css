@@ -30,6 +30,15 @@ html, body, #__next {
 * { box-sizing: border-box; }
 
 /* Scrollbar styling */
-::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: var(--color-surface); }
 ::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 3px; }
+
+/* Hide scrollbar on carousel rows */
+.carousel-row::-webkit-scrollbar { display: none; }
+
+/* Thinking dots animation */
+@keyframes pulse {
+  0%, 100% { opacity: 0.25; transform: scale(0.8); }
+  50%       { opacity: 1;    transform: scale(1);   }
+}
