@@ -3,9 +3,9 @@ import PhaseLayout from '../../components/PhaseLayout'
 import ChatMessage from '../../components/ChatMessage'
 import { usePhase } from '../../lib/usePhase'
 import { readApiError } from '../../lib/apiError'
-import { stripMarkdown } from '../../lib/stripMarkdown'
-import type { ConceptSheetAnswers } from '../../types/project'
+import type { ConceptSheetAnswers, DesignQuestionnaireAnswers } from '../../types/project'
 import type { ChatMessage as APIChatMessage, ChatResponse } from '../api/chat'
+import type { GenerateDesignResponse } from '../api/generate-design'
 
 const CONTENT_VERSION_DATE = '2026-05-25T12:00:00.000Z'
 
@@ -13,8 +13,6 @@ const DEFAULT_ACTIONS = ['Describe idea', 'Define features', 'Create designs', '
 const IDEA_METHODS = ['Concept sheets', 'Value Proposition Canvas', 'Storytelling', 'Personas']
 const FEATURE_METHODS = ['Card Sorting', 'MoSCoW Method', 'Impact/Effort Matrix', 'Kano Model', 'Tree Testing', 'User Flow Mapping', 'Task Flows', 'Journey Mapping', 'Content Mapping', 'Storyboard & Scenarios']
 const DESIGN_STAGE_METHODS = ['Scribbles', 'Wireframes', 'Mock ups']
-
-type PendingAction = 'design-follow-up' | null
 
 const METHOD_DETAILS: Record<string, { heading: string; content: string }> = {
   'Concept sheets': {
@@ -112,24 +110,6 @@ Do you want me to go into specific tools? No problem! I am happy to help you cho
 
 Do you want me to go into specific tools? No problem! I am happy to help you choose and use tools in a targeted way.`,
   },
-}
-
-function iframePrint(html: string) {
-  const iframe = document.createElement('iframe')
-  iframe.style.cssText = 'position:fixed;top:-9999px;left:-9999px;width:800px;height:1px;border:none;'
-  document.body.appendChild(iframe)
-  const doc = iframe.contentDocument ?? iframe.contentWindow?.document
-  if (!doc) {
-    document.body.removeChild(iframe)
-    return
-  }
-  doc.open()
-  doc.write(html)
-  doc.close()
-  setTimeout(() => {
-    iframe.contentWindow?.print()
-    setTimeout(() => { try { document.body.removeChild(iframe) } catch {} }, 2000)
-  }, 400)
 }
 
 function escapeHtml(value: string) {
@@ -285,12 +265,12 @@ function getMethodContext(action: string) {
   if (DESIGN_STAGE_METHODS.includes(action)) {
     return {
       learnMoreActions: DESIGN_STAGE_METHODS.filter(item => item !== action),
-      actions: ['Continue', 'Generate design', 'Generate ideas', 'Define features', 'Complete Design'],
+      actions: ['Generate design', 'Create designs', 'Complete Design'],
     }
   }
   return {
     learnMoreActions: DESIGN_STAGE_METHODS.filter(item => item !== action),
-    actions: ['Continue', 'Generate design', 'Generate ideas', 'Define features', 'Complete Design'],
+    actions: ['Generate design', 'Create designs', 'Complete Design'],
   }
 }
 
@@ -347,10 +327,8 @@ Do you want me to go into specific methods? No problem! I am happy to help you u
 export default function DesignPage() {
   const { project, entries, loading, addEntry, replaceEntries, completePhase, projectId } = usePhase('design')
   const initialized = useRef(false)
-  const [view, setView] = useState<'chat' | 'summary'>('chat')
+  const completionPosted = useRef(false)
   const [thinking, setThinking] = useState(false)
-  const [pendingAction, setPendingAction] = useState<PendingAction>(null)
-  const [pendingGenerateDesign, setPendingGenerateDesign] = useState(false)
 
   const projectContext = useMemo(() => [
     project?.name ? `Project: ${project.name}` : '',
@@ -358,33 +336,6 @@ export default function DesignPage() {
     project?.researchResults?.competitors ? `Competitor analysis: ${project.researchResults.competitors.slice(0, 400)}` : '',
     ...entries.slice(-8).map(entry => `${entry.role === 'user' ? 'User' : 'Assistant'}: ${entry.heading ? `${entry.heading}\n` : ''}${entry.content}`),
   ].filter(Boolean).join('\n\n'), [entries, project])
-
-  const summaryArtifacts = useMemo(() => {
-    const arts: Array<{ label: string; filename: string; onDownload: () => void }> = []
-    entries.forEach(entry => {
-      if (entry.researchContent && entry.researchLabel) {
-        const label = entry.researchLabel
-        arts.push({
-          label: entry.heading || label,
-          filename: label.toLowerCase().endsWith('.pdf') ? label : `${label}.pdf`,
-          onDownload: () => iframePrint(entry.researchContent!),
-        })
-      }
-    })
-    return arts
-  }, [entries])
-
-  const summaryInsights = useMemo(() =>
-    entries
-      .filter(e => e.isOutcome && !e.researchContent)
-      .map(e => ({
-        heading: e.heading ?? 'Finding',
-        excerpt: (() => {
-          const plain = stripMarkdown(e.content)
-          return plain.length > 120 ? plain.slice(0, 120).trimEnd() + '…' : plain
-        })(),
-      }))
-  , [entries])
 
   async function askAI(userText: string) {
     setThinking(true)
@@ -422,12 +373,6 @@ export default function DesignPage() {
 
   useEffect(() => {
     if (loading || !projectId) return
-
-    const phase = project?.phases.find(item => item.id === 'design')
-    if (phase?.status === 'done') {
-      setView('summary')
-      return
-    }
 
     if (initialized.current) return
     initialized.current = true
@@ -483,29 +428,50 @@ How would you like to proceed?`,
           isOutcome: true,
           actions: ['Define features', 'Create designs', 'Complete Design'],
         })
-        setPendingAction('design-follow-up')
       } catch {
         await addEntry({ role: 'assistant', heading: '⚠️ Invalid questionnaire data', content: 'The concept sheet answers could not be processed. Please try again.', actions: ['Describe idea', 'Define features', 'Complete Design'] })
       }
       return
     }
 
-    if (action === '__repeat__' || action === 'Repeat') {
-      setView('chat')
-      return
-    }
-
-    if (pendingAction && !METHOD_DETAILS[action] && !DEFAULT_ACTIONS.includes(action) && action !== 'Start questionnaire' && action !== 'Skip') {
-      setPendingAction(null)
-      await addEntry({ role: 'user', content: action })
-      await askAI(action)
-      return
-    }
-
-    if (pendingGenerateDesign) {
-      setPendingGenerateDesign(false)
-      await addEntry({ role: 'user', content: action })
-      await askAI(`Generate design proposals based on these requirements: ${action}`)
+    if (action.startsWith('__designSubmit__:')) {
+      let answers: DesignQuestionnaireAnswers
+      try {
+        answers = JSON.parse(action.replace('__designSubmit__:', '')) as DesignQuestionnaireAnswers
+      } catch {
+        await addEntry({ role: 'assistant', heading: '⚠️ Error', content: 'Could not read questionnaire answers. Please try again.', actions: ['Generate concrete design', 'Get design proposals', 'Get inspiration list', 'Complete Design'] })
+        return
+      }
+      await addEntry({ role: 'user', content: 'Submitted design questionnaire' })
+      setThinking(true)
+      try {
+        const res = await fetch('/api/generate-design', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ answers, projectContext }),
+        })
+        if (!res.ok) {
+          const msg = await readApiError(res)
+          await addEntry({ role: 'assistant', heading: '⚠️ AI error', content: msg, actions: ['Generate concrete design', 'Get design proposals', 'Complete Design'] })
+          return
+        }
+        const data = await res.json() as GenerateDesignResponse
+        await addEntry({
+          role: 'assistant',
+          heading: data.heading,
+          content: data.content,
+          researchContent: data.htmlContent,
+          researchLabel: `DesignSpec-${(answers.whatToDesign || 'design').replace(/\s+/g, '-').slice(0, 30)}.pdf`,
+          isDesignSpec: true,
+          isOutcome: true,
+          actions: ['Get design proposals', 'Get inspiration list', 'Complete Design'],
+        })
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Unknown error'
+        await addEntry({ role: 'assistant', heading: '⚠️ Connection error', content: `Could not generate design spec.\n\nTechnical detail: ${msg}`, actions: ['Generate concrete design', 'Complete Design'] })
+      } finally {
+        setThinking(false)
+      }
       return
     }
 
@@ -554,57 +520,145 @@ To capture your idea, I use the concept sheet. Please answer all questions so th
       return
     }
 
-    if (action === 'Complete Design') {
-      setView('summary')
-      completePhase().catch(console.error)
-      return
-    }
-
     if (action === 'Generate design') {
       await addEntry({
         role: 'assistant',
         heading: '🎨 Generate design',
-        content: `Do you need help developing your idea? No problem! I will help you by creating templates for specific functions and functional areas.
+        content: `Do you need help developing your idea? No problem! Choose how you'd like to proceed:
 
-Before we start, please answer the following questions (skip any that don't apply):
+**Generate concrete design** — answer a short questionnaire so I can create a tailored design specification for a specific area of your product, downloadable as PNG.
 
-1. **What exactly should be designed?** (e.g., login, onboarding, homepage, dashboard, profile area, roles & rights management, admin area)
-2. **Who uses the function?** (Beginners, advanced users, experts)
-3. **Which problems or needs is the function supposed to solve?**
-4. **Which tasks should be solved in this area?** (e.g., change rights, add users, create dashboard, share element)
-5. **Which specific elements should be present?** (e.g., search field, filter, call-to-action button)
-6. **Are there specific preferences for the arrangement?** (e.g., CTA button at the bottom right)
-7. **Should special design requirements be considered?** (e.g., Accessibility, WCAG, specific colors)
-8. **In what form would you like to receive your proposal?** (Wireframe, mockup, individual screens, flows)
+**Get design proposals** — I'll generate design ideas based on everything I already know about your product. No extra input needed.
 
-Just type your answers in one message and I'll generate design proposals for you.`,
-        actions: [],
+**Get inspiration list** — I'll collect relevant design inspiration links based on your product concept.`,
+        actions: ['Generate concrete design', 'Get design proposals', 'Get inspiration list'],
       })
-      setPendingGenerateDesign(true)
+      return
+    }
+
+    if (action === 'Generate concrete design') {
+      await addEntry({
+        role: 'assistant',
+        heading: '📋 Generate concrete design',
+        content: '',
+        showDesignQuestionnaire: true,
+      })
       return
     }
 
     if (action === 'Get design proposals') {
-      await addEntry({ role: 'user', content: action })
-      await addEntry({
-        role: 'assistant',
-        heading: '🖼️ Design proposal',
-        isOutcome: true,
-        content: `Based on the information you entered and the data you shared about your product, I have created design suggestions.
-
-© I based myself on commonly used and recommended design elements.
-
-⚠️ Please note that the suggestions are only generally valid ideas and do not have to be the best solution for your product. Check selected design elements in usability testing and adjust your product if necessary.
-
-Not the right idea in there? No problem! I am happy to help you better adapt the proposal to your ideas. Give me tips and wishes for improvement to generate new designs.`,
-        actions: ['Generate inspiration list', 'Repeat', 'Generate design'],
-      })
+      setThinking(true)
+      try {
+        const history: APIChatMessage[] = [
+          ...entries.slice(-8).map(e => ({ role: e.role as 'user' | 'assistant', content: e.heading ? `${e.heading}\n${e.content}` : e.content })),
+          { role: 'user' as const, content: 'Based on all the project information and research collected so far, generate 3–5 concrete design proposals for key screens or areas of this product. For each proposal describe: what screen/area it covers, the key UI elements, layout structure, and interaction pattern. Be specific and actionable.' },
+        ]
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages: history, phase: 'design', phaseLabel: 'Design', projectContext }),
+        })
+        if (!res.ok) {
+          const msg = await readApiError(res)
+          await addEntry({ role: 'assistant', heading: '⚠️ AI error', content: msg, actions: ['Generate concrete design', 'Get inspiration list', 'Complete Design'] })
+          return
+        }
+        const data = await res.json() as ChatResponse
+        await addEntry({
+          role: 'assistant',
+          heading: data.heading || '🖼️ Design proposals',
+          content: data.content,
+          isOutcome: true,
+          actions: ['Generate concrete design', 'Get inspiration list', 'Complete Design'],
+        })
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Unknown error'
+        await addEntry({ role: 'assistant', heading: '⚠️ Connection error', content: `Could not generate design proposals.\n\nTechnical detail: ${msg}`, actions: ['Generate concrete design', 'Complete Design'] })
+      } finally {
+        setThinking(false)
+      }
       return
     }
 
-    if (action === 'Generate inspiration list') {
-      await addEntry({ role: 'user', content: action })
-      await askAI('Generate an inspiration list for the product design based on our discussion. List 5-8 concrete design inspirations with brief descriptions.')
+    if (action === 'Generate inspiration list' || action === 'Get inspiration list') {
+      setThinking(true)
+      try {
+        const history: APIChatMessage[] = [
+          ...entries.slice(-8).map(e => ({ role: e.role as 'user' | 'assistant', content: e.heading ? `${e.heading}\n${e.content}` : e.content })),
+          { role: 'user' as const, content: 'Based on this product concept, generate a curated list of 6–8 design inspiration sources. For each source, provide a real website name, a plausible URL (format: https://example.com/path), and one sentence explaining why it is relevant to this product. Focus on direct product comparisons, design systems, and relevant UI pattern libraries.' },
+        ]
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages: history, phase: 'design', phaseLabel: 'Design', projectContext }),
+        })
+        if (!res.ok) {
+          const msg = await readApiError(res)
+          await addEntry({ role: 'assistant', heading: '⚠️ AI error', content: msg, actions: ['Generate concrete design', 'Get design proposals', 'Complete Design'] })
+          return
+        }
+        const data = await res.json() as ChatResponse
+        await addEntry({
+          role: 'assistant',
+          heading: data.heading || '🔗 Design inspiration',
+          content: data.content,
+          isOutcome: true,
+          actions: ['Generate concrete design', 'Get design proposals', 'Complete Design'],
+        })
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Unknown error'
+        await addEntry({ role: 'assistant', heading: '⚠️ Connection error', content: `Could not generate inspiration list.\n\nTechnical detail: ${msg}`, actions: ['Generate concrete design', 'Complete Design'] })
+      } finally {
+        setThinking(false)
+      }
+      return
+    }
+
+    if (action === 'Complete Design') {
+      if (completionPosted.current) return
+      completionPosted.current = true
+
+      const artifacts = entries.filter(e => e.researchContent && e.researchLabel)
+      const artifactList = artifacts.length > 0
+        ? artifacts.map(e => `• ${e.researchLabel}`).join('\n')
+        : '• No downloadable files generated'
+
+      const outcomes = entries.filter(e => e.isOutcome && !e.researchContent)
+      const outcomeList = outcomes.length > 0
+        ? outcomes.slice(-3).map(e => `• ${e.heading ?? 'Design output'}`).join('\n')
+        : ''
+
+      const nextPhaseIdx = project?.phases.findIndex(p => p.id === 'design') ?? -1
+      const nextPhase = project?.phases.slice(nextPhaseIdx + 1).find(p => p.status !== 'done')
+      const nextLabel = nextPhase?.label ?? 'Testing'
+      const nextId = nextPhase?.id ?? 'testing'
+
+      await addEntry({
+        role: 'assistant',
+        heading: '✅ Design — complete',
+        content: `Great work! You have completed the Design phase. Here is a summary of what you created:
+
+**Files created in this phase:**
+${artifactList}
+${outcomeList ? `\n**Key outputs:**\n${outcomeList}` : ''}
+
+💡 Tip: Upload results or documents here to access insights at a later stage.
+
+Are you ready for the next phase?`,
+        isOutcome: true,
+        actions: [`Start ${nextLabel} Phase`],
+      })
+
+      void completePhase(nextId)
+      return
+    }
+
+    if (/^Start .+ Phase$/.test(action)) {
+      const label = action.replace(/^Start /, '').replace(/ Phase$/, '')
+      const targetPhase = project?.phases.find(p => p.label.toLowerCase() === label.toLowerCase())
+      if (targetPhase) {
+        window.location.href = `/${projectId}/${targetPhase.id}`
+      }
       return
     }
 
@@ -627,121 +681,6 @@ Not the right idea in there? No problem! I am happy to help you better adapt the
       <div className="min-h-screen flex items-center justify-center text-sm" style={{ background: 'var(--color-bg)', color: '#5a5f78' }}>
         Loading…
       </div>
-    )
-  }
-
-  if (view === 'summary') {
-    return (
-      <PhaseLayout
-        phaseId="design"
-        phaseLabel="Design"
-        projectName={project?.name}
-        onSend={(text, nextFiles) => handleAction(text, nextFiles)}
-        inputDisabled={thinking}
-        scrollToTop
-      >
-        <div className="rounded-2xl p-7 mb-8" style={{ background: 'var(--color-surface)', border: '1.5px solid rgba(52,211,153,0.35)' }}>
-          <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl mb-5" style={{ background: 'rgba(52,211,153,0.12)', border: '1px solid rgba(52,211,153,0.3)' }}>
-            ✅
-          </div>
-          <h2 className="text-xl font-bold mb-2" style={{ color: '#e8eaf0' }}>
-            🎨 Design — complete
-          </h2>
-          <p className="text-sm leading-relaxed mb-6" style={{ color: '#a0a6bc' }}>
-            Super! You have gathered enough ideas and carefully evaluated them all. Now you have decided on a solution and can move on to the next phase.
-          </p>
-          <p className="text-sm leading-relaxed mb-2" style={{ color: '#a0a6bc' }}>
-            💡 Tip: Upload results or documents here to be able to access insights at a later stage.
-          </p>
-          <p className="text-sm leading-relaxed mb-6" style={{ color: '#a0a6bc' }}>
-            Are you ready for the next phase?
-          </p>
-
-          {summaryInsights.length > 0 && (
-            <div className="mb-6">
-              <h3 className="text-sm font-bold mb-3" style={{ color: '#e8eaf0' }}>💡 Key findings from this phase</h3>
-              <div className="flex flex-col gap-2">
-                {summaryInsights.map((insight, i) => (
-                  <div key={i} className="rounded-xl px-4 py-3" style={{ background: 'var(--color-surface-2)', border: '1.5px solid var(--color-border)' }}>
-                    <p className="text-sm font-semibold mb-1" style={{ color: '#e8eaf0' }}>{insight.heading}</p>
-                    <p className="text-xs leading-relaxed" style={{ color: '#8b91a8' }}>{insight.excerpt}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {summaryArtifacts.length > 0 && (
-            <div className="mb-6">
-              <h3 className="text-sm font-bold mb-3" style={{ color: '#e8eaf0' }}>📎 Created in this phase</h3>
-              <div className="flex flex-col gap-2">
-                {summaryArtifacts.map(artifact => (
-                  <button
-                    key={artifact.filename}
-                    onClick={artifact.onDownload}
-                    className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm transition-colors w-full"
-                    style={{ background: 'var(--color-surface-2)', border: '1.5px solid var(--color-border)', color: '#c0c4d6' }}
-                    onMouseEnter={event => (event.currentTarget.style.borderColor = 'var(--color-accent)')}
-                    onMouseLeave={event => (event.currentTarget.style.borderColor = 'var(--color-border)')}
-                  >
-                    <span className="text-xl">📄</span>
-                    <div className="text-left flex-1">
-                      <p className="font-medium" style={{ color: '#e8eaf0' }}>{artifact.filename}</p>
-                      <p className="text-xs" style={{ color: '#8b91a8' }}>{artifact.label}</p>
-                    </div>
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" className="flex-shrink-0">
-                      <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Created designs section */}
-          {entries.filter(e => e.isOutcome && (e.heading?.toLowerCase().includes('design') || e.heading?.toLowerCase().includes('proposal'))).length > 0 && (
-            <div className="mb-6">
-              <h3 className="text-sm font-bold mb-3" style={{ color: '#e8eaf0' }}>🎨 Created Designs</h3>
-              <div className="flex flex-col gap-2">
-                {entries
-                  .filter(e => e.isOutcome && (e.heading?.toLowerCase().includes('design') || e.heading?.toLowerCase().includes('proposal')))
-                  .map((e, i) => (
-                    <div key={i} className="rounded-xl px-4 py-3" style={{ background: 'var(--color-surface-2)', border: '1.5px solid var(--color-border)' }}>
-                      <p className="text-sm font-semibold" style={{ color: '#e8eaf0' }}>{e.heading}</p>
-                    </div>
-                  ))}
-              </div>
-            </div>
-          )}
-
-          <div className="flex flex-col gap-3">
-            <button
-              onClick={() => completePhase('testing')}
-              className="w-full px-5 py-3 rounded-xl text-sm font-semibold transition-colors"
-              style={{ background: 'var(--color-accent)', color: '#fff' }}
-              onMouseEnter={event => (event.currentTarget.style.background = 'var(--color-accent-hover)')}
-              onMouseLeave={event => (event.currentTarget.style.background = 'var(--color-accent)')}
-            >
-              Start Test phase →
-            </button>
-            <button
-              onClick={() => setView('chat')}
-              className="w-full px-5 py-3 rounded-xl text-sm font-semibold transition-colors"
-              style={{ background: 'var(--color-surface-2)', color: '#e8eaf0', border: '1px solid var(--color-border)' }}
-              onMouseEnter={event => (event.currentTarget.style.borderColor = 'var(--color-accent)')}
-              onMouseLeave={event => (event.currentTarget.style.borderColor = 'var(--color-border)')}
-            >
-              Repeat
-            </button>
-          </div>
-        </div>
-
-        <p className="text-xs font-medium mb-6" style={{ color: '#5a5f78' }}>↓ Conversation history</p>
-        {entries.map(entry => (
-          <ChatMessage key={entry.id} entry={entry} onAction={handleAction} />
-        ))}
-        {thinking && <ThinkingDots />}
-      </PhaseLayout>
     )
   }
 
