@@ -26,7 +26,7 @@ Make sure you have these installed on your computer:
 If you haven't already, get the code onto your machine:
 
 ```bash
-git clone <your-repo-url>
+git clone [<your-repo-url>](https://github.com/uxwithhanni/UXORA.git)
 cd UXORA
 ```
 
