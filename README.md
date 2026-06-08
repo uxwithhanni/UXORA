@@ -61,13 +61,20 @@ Leave `.env.local` as-is. Make sure OpenCode is running:
 opencode serve
 ```
 
-#### Option B — Groq (fast, free tier available)
-1. Get a free API key at [console.groq.com](https://console.groq.com)
-2. Edit `.env.local`:
+#### Option B — Groq ⭐ Recommended (fast, free, no credit card)
+Groq is the recommended option for hosting or sharing UXORA — it's free, requires no credit card, and is significantly faster than most other providers.
+
+1. Sign up at [console.groq.com](https://console.groq.com) (just an email address, no credit card required)
+2. In the left menu, click **"API Keys"**
+3. Click **"Create API Key"**, give it a name (e.g. `uxora`), and copy it — you only see it once!
+4. Open `.env.local` and add these two lines:
    ```
    AI_PROVIDER=groq
    GROQ_API_KEY=your-key-here
    ```
+5. Save the file and restart the dev server with `npm run dev`
+
+> ⚠️ **Never share your API key** or commit it to Git. The `.env.local` file is already listed in `.gitignore` so it stays on your machine only.
 
 #### Option C — Ollama (fully local, no internet needed)
 1. Install [Ollama](https://ollama.com) and pull a model: `ollama pull llama3.2`
