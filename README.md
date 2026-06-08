@@ -8,6 +8,8 @@ It follows the **Design Thinking** methodology and breaks the journey into 8 gui
 
 Each phase is driven by a multi-agent AI that gives you smart recommendations, generates documents (personas, user stories, journey maps, and more), and keeps you on track — no UX experience required.
 
+🌐 **Try it live → [uxora-xi.vercel.app](https://uxora-xi.vercel.app/)**
+
 ---
 
 ## 🚀 Running UXORA Locally
