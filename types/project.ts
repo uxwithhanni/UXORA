@@ -59,6 +59,8 @@ export interface ChatEntry {
   showDesignQuestionnaire?: boolean
   /** When true, renders a Download as PNG button using html-to-image */
   isDesignSpec?: boolean
+  /** Generated design images (from DALL-E) shown below proposal text */
+  designImages?: Array<{ label: string; url: string }>
   /** Competitive analysis competitor list with clickable links */
   competitorLinks?: CompetitorLink[]
   /** Intro text shown above competitor list */
@@ -69,6 +71,12 @@ export interface ChatEntry {
   researchContent?: string
   /** Label for the research PDF download button */
   researchLabel?: string
+  /** Multiple downloadable artifacts for completion summary messages */
+  summarySectionArtifacts?: Array<{
+    heading: string
+    researchContent: string
+    researchLabel: string
+  }>
   /** Inline notification shown between intro and body content (e.g. AI unavailable warning) */
   notice?: { type: 'warning' | 'info'; message: string }
   /** Shows an animated loading spinner while AI is generating */
@@ -121,14 +129,24 @@ export interface DesignQuestionnaireAnswers {
 }
 
 export interface UsabilityBlocks {
+  // Generic building blocks
   preTesting: boolean
   taskScenarios: boolean
   thinkAloud: boolean
-  postTaskRating: boolean
-  sus: boolean
-  nps: boolean
   openFeedback: boolean
   observationNotes: boolean
+  // Standardized questionnaires (all optional for backward compat)
+  sus: boolean
+  nps: boolean
+  postTaskRating: boolean  // SEQ post-task rating
+  umuxLite?: boolean
+  ueq?: boolean
+  quis?: boolean
+  pssuq?: boolean
+  attrakDiff?: boolean
+  suprQ?: boolean
+  nasaTlx?: boolean
+  csat?: boolean
 }
 
 export interface LibraryItem {
@@ -161,5 +179,6 @@ export interface Project {
   phases: Phase[]
   currentPhase?: PhaseId
   researchResults?: ResearchResults
+  showInNav?: boolean   // if false, hide from left-nav after completion (default = shown)
 }
 

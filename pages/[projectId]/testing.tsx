@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import PhaseLayout from '../../components/PhaseLayout'
 import ChatMessage from '../../components/ChatMessage'
 import { usePhase } from '../../lib/usePhase'
@@ -96,6 +96,114 @@ export function buildUsabilityQuestionnaireHtml(blocks: UsabilityBlocks, project
     `))
   }
 
+  if (blocks.umuxLite) {
+    const scale2 = '<div class="scale"><span>1<br/>Strongly Disagree</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7<br/>Strongly Agree</span></div>'
+    sections.push(buildSection('UMUX-Lite', `
+      <p><em>Rate each statement from 1 (Strongly Disagree) to 7 (Strongly Agree).</em></p>
+      <div class="question">1. ${esc(projectName)}'s capabilities meet my requirements.${scale2}</div>
+      <div class="question">2. ${esc(projectName)} is easy to use.${scale2}</div>
+    `))
+  }
+
+  if (blocks.ueq) {
+    const pairs = [
+      ['obstructive','supportive'],['complicated','easy'],['inefficient','efficient'],['confusing','clear'],
+      ['boring','exciting'],['not interesting','interesting'],['conventional','inventive'],['usual','leading edge'],
+    ]
+    sections.push(buildSection('User Experience Questionnaire (UEQ — Short)', `
+      <p><em>For each pair of words, mark the position that best describes your impression of the product.</em></p>
+      ${pairs.map(([l,r],i)=>`<div class="question">${i+1}. ${esc(l)} <span style="display:inline-flex;gap:6px;margin:0 6px">${[1,2,3,4,5,6,7].map(()=>'<span style="display:inline-block;width:16px;height:16px;border:1px solid #999;border-radius:50%"></span>').join('')}</span> ${esc(r)}</div>`).join('')}
+    `))
+  }
+
+  if (blocks.quis) {
+    const items = [
+      'How would you rate the overall quality of this system?',
+      'How would you rate the ease of use of the system?',
+      'How would you rate the screen layout?',
+      'How would you rate the system terminology?',
+      'How would you rate the information provided by the system?',
+    ]
+    sections.push(buildSection('QUIS (Selected Items)', `
+      <p><em>Rate each item from 1 (Terrible) to 9 (Wonderful).</em></p>
+      ${items.map((item,i)=>`<div class="question">${i+1}. ${esc(item)}<div class="scale">${[1,2,3,4,5,6,7,8,9].map(n=>`<span>${n}</span>`).join('')}</div></div>`).join('')}
+    `))
+  }
+
+  if (blocks.pssuq) {
+    const items = [
+      'Overall, I am satisfied with how easy it is to use this system.',
+      'It was simple to use this system.',
+      'I was able to complete the tasks and scenarios quickly using this system.',
+      'I felt comfortable using this system.',
+      'It was easy to learn to use this system.',
+      'The information provided with this system was clear.',
+      'It was easy to find the information I needed.',
+      'The information provided for the system was effective in helping me complete the tasks.',
+      'The organization of information on the system screens was clear.',
+      'The interface of this system was pleasant.',
+    ]
+    sections.push(buildSection('PSSUQ (Selected Items)', `
+      <p><em>Rate each item from 1 (Strongly Agree) to 7 (Strongly Disagree). N/A if not applicable.</em></p>
+      ${items.map((item,i)=>`<div class="question">${i+1}. ${esc(item)}<div class="scale">${[1,2,3,4,5,6,7].map(n=>`<span>${n}</span>`).join('')}<span>N/A</span></div></div>`).join('')}
+    `))
+  }
+
+  if (blocks.attrakDiff) {
+    const pairs2 = [
+      ['technical','human'],['complicated','simple'],['impractical','practical'],['cumbersome','straightforward'],
+      ['exciting','dull'],['interesting','boring'],['expensive','cheap'],['innovative','conservative'],
+    ]
+    sections.push(buildSection('AttrakDiff (Selected Items)', `
+      <p><em>Mark the position that best describes the product for each pair.</em></p>
+      ${pairs2.map(([l,r],i)=>`<div class="question">${i+1}. ${esc(l)} <span style="display:inline-flex;gap:6px;margin:0 6px">${[1,2,3,4,5,6,7].map(()=>'<span style="display:inline-block;width:16px;height:16px;border:1px solid #999;border-radius:50%"></span>').join('')}</span> ${esc(r)}</div>`).join('')}
+    `))
+  }
+
+  if (blocks.suprQ) {
+    const suprItems = [
+      'This website is easy to use.',
+      'This website is easy to navigate.',
+      'The information on this website is credible.',
+      'The information on this website is trustworthy.',
+      'I will likely visit this website in the future.',
+      'I would recommend this website to others.',
+      'This website is visually appealing.',
+      'This website has a clean and simple presentation.',
+    ]
+    const scale5 = '<div class="scale"><span>1<br/>Strongly Disagree</span><span>2</span><span>3</span><span>4</span><span>5<br/>Strongly Agree</span></div>'
+    sections.push(buildSection('SUPR-Q', `
+      <p><em>Rate each statement from 1 (Strongly Disagree) to 5 (Strongly Agree).</em></p>
+      ${suprItems.map((item,i)=>`<div class="question">${i+1}. ${esc(item)}${scale5}</div>`).join('')}
+    `))
+  }
+
+  if (blocks.nasaTlx) {
+    const tlxItems = [
+      ['Mental Demand','How mentally demanding was the task?'],
+      ['Physical Demand','How physically demanding was the task?'],
+      ['Temporal Demand','How hurried or rushed was the pace of the task?'],
+      ['Performance','How successful were you in accomplishing the task?'],
+      ['Effort','How hard did you have to work to accomplish the task?'],
+      ['Frustration','How insecure, discouraged, irritated, stressed, and annoyed were you?'],
+    ]
+    sections.push(buildSection('NASA Task Load Index (NASA-TLX)', `
+      <p><em>For each scale, mark a value from 0 (Low) to 100 (High).</em></p>
+      ${tlxItems.map(([title,desc])=>`<div class="question"><strong>${esc(title)}</strong> — ${esc(desc)}<div class="scale"><span>0<br/>Low</span><span style="margin-left:auto">100<br/>High</span></div>${lines(1)}</div>`).join('')}
+    `))
+  }
+
+  if (blocks.csat) {
+    sections.push(buildSection('Customer Satisfaction Score (CSAT)', `
+      <div class="question">How satisfied are you with your experience today?</div>
+      <div class="scale">
+        <span>1<br/>Very Unsatisfied</span><span>2<br/>Unsatisfied</span><span>3<br/>Neutral</span><span>4<br/>Satisfied</span><span>5<br/>Very Satisfied</span>
+      </div>
+      <div class="question">Please tell us why you gave this rating:</div>
+      ${lines(3)}
+    `))
+  }
+
   if (blocks.openFeedback) {
     sections.push(buildSection('Open Feedback', `
       <div class="question">1. What did you like most about the product?</div>
@@ -159,13 +267,31 @@ void iframePrint
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
+// ─── Constants ───────────────────────────────────────────────────────────────
+
+const TESTING_METHODS = [
+  'Think-aloud',
+  'Task-Success-Rate',
+  'System Usability Scale',
+  'Remote Usability Testing',
+  'A/B Testing',
+]
+
+const PREPARE_CONTINUE_ACTIONS = [
+  'Choose standardized questionnaire',
+  'Generate questionnaire',
+  'Moderate Testing',
+  'Analyze Testing',
+  'Complete Phase',
+]
+
 const DEFAULT_TESTING_ACTIONS = ['Create Prototype', 'Prepare Usability Testing', 'Complete Testing']
 
 // ─── Page component ──────────────────────────────────────────────────────────
 
 export default function TestingPage() {
-  const { project, entries, loading, addEntry, completePhase } = usePhase('testing')
-  const [view, setView] = useState<'chat' | 'summary'>('chat')
+  const { project, entries, loading, addEntry, completePhase, projectId } = usePhase('testing')
+  const completionPosted = useRef(false)
   const [thinking, setThinking] = useState(false)
   const [pendingQuestionnaireGoal, setPendingQuestionnaireGoal] = useState(false)
 
@@ -186,18 +312,6 @@ How would you like to start?`,
       })
     }
   }, [loading, entries.length])
-
-  const summaryInsights = useMemo(() =>
-    entries
-      .filter(e => e.isOutcome && !e.researchContent)
-      .map(e => ({
-        heading: e.heading ?? 'Finding',
-        excerpt: (() => {
-          const plain = stripMarkdown(e.content)
-          return plain.length > 120 ? plain.slice(0, 120).trimEnd() + '…' : plain
-        })(),
-      }))
-  , [entries])
 
   const projectContext = useMemo(() => [
     project?.name ? `Project: ${project.name}` : '',
@@ -241,7 +355,50 @@ How would you like to start?`,
 
   async function handleAction(action: string) {
     if (action === '__repeat__' || action === 'Repeat') {
-      setView('chat')
+      completionPosted.current = false
+      return
+    }
+
+    // Generic questionnaire must be checked BEFORE pendingQuestionnaireGoal
+    // so clicking the button while goal-input is pending doesn't get treated as goal text
+    if (action === '__genericQuestionnaire__' || action === 'Generate generic questionnaire') {
+      setPendingQuestionnaireGoal(false)
+      await addEntry({ role: 'user', content: 'Generate a generic questionnaire' })
+      const genericBlocks: UsabilityBlocks = {
+        preTesting: true,
+        taskScenarios: true,
+        thinkAloud: false,
+        postTaskRating: true,
+        openFeedback: true,
+        observationNotes: true,
+        sus: false,
+        nps: false,
+        umuxLite: false,
+        ueq: false,
+        quis: false,
+        pssuq: false,
+        attrakDiff: false,
+        suprQ: false,
+        nasaTlx: false,
+        csat: false,
+      }
+      await addEntry({
+        role: 'assistant',
+        heading: '📋 Generic Usability Test Questionnaire',
+        content: `Here is a ready-to-use generic usability test questionnaire. It covers the most important sections for a standard moderated usability test session:
+
+• **Pre-Testing Questions** — demographics and prior experience
+• **Task Scenarios** — structured task descriptions with space for observations
+• **Post-Task Rating (SEQ)** — 1–7 difficulty scale after each task
+• **Open Feedback** — what participants liked, found confusing, and would change
+• **Moderator Observation Notes** — structured sheet for session notes
+
+Download the questionnaire below, print one copy per participant, and you're ready to go.`,
+        researchContent: buildUsabilityQuestionnaireHtml(genericBlocks, project?.name ?? 'Untitled Project'),
+        researchLabel: 'Generic_Usability_Questionnaire.pdf',
+        isOutcome: true,
+        actions: ['Generate questionnaire', 'Moderate Testing', 'Analyze Testing', 'Complete Phase'],
+      })
       return
     }
 
@@ -279,7 +436,7 @@ The questionnaire doesn't fit? Use the input field to describe changes, or gener
           researchContent: buildUsabilityQuestionnaireHtml(blocks, project?.name ?? 'Untitled Project'),
           researchLabel: 'Usability_Questionnaire.pdf',
           isOutcome: true,
-          actions: ['Moderate Usability Testing', 'Analyze Usability Testing', 'Generate questionnaire'],
+          actions: ['Moderate Testing', 'Analyze Testing', 'Generate questionnaire'],
         })
       } catch {
         await addEntry({ role: 'assistant', heading: '⚠️ Error', content: 'Could not generate the questionnaire. Please try again.', actions: DEFAULT_TESTING_ACTIONS })
@@ -310,7 +467,7 @@ The questionnaire doesn't fit? Use the input field to describe changes, or gener
 • **Sketch** — Mac-only design and prototyping
 
 Do you need help selecting a tool or getting started? I am happy to help!`,
-        actions: ['Prepare Usability Testing', 'Complete Testing'],
+        actions: ['Prepare Usability Testing', 'Complete Phase'],
       })
       return
     }
@@ -332,7 +489,8 @@ Do you need help selecting a tool or getting started? I am happy to help!`,
 6. **Select your methods** — Which testing methods best fit your goals?
 
 **Testing methods you can use:**`,
-        actions: ['Think-aloud', 'Task-Success-Rate', 'System Usability Scale', 'Remote Usability Testing', 'A/B Testing', 'Choose standardized questionnaire', 'Generate questionnaire', 'Moderate Usability Testing', 'Analyze Usability Testing', 'Complete Testing'],
+        learnMoreActions: TESTING_METHODS,
+        actions: PREPARE_CONTINUE_ACTIONS,
       })
       return
     }
@@ -352,7 +510,8 @@ Do you need help selecting a tool or getting started? I am happy to help!`,
 **When to use it:** Best for discovering why users struggle, not just where.
 
 **Tip:** Practice think-aloud with a short warm-up task before the main test.`,
-        actions: ['Task-Success-Rate', 'Generate questionnaire', 'Moderate Usability Testing'],
+        learnMoreActions: TESTING_METHODS.filter(m => m !== 'Think-aloud'),
+        actions: PREPARE_CONTINUE_ACTIONS,
       })
       return
     }
@@ -373,7 +532,8 @@ Success Rate = (Tasks completed / Total task attempts) × 100
 • Also measure time-on-task for efficiency insights
 
 **Benchmark:** 70–80% success rate is a common target for usable products.`,
-        actions: ['Think-aloud', 'Generate questionnaire', 'Moderate Usability Testing'],
+        learnMoreActions: TESTING_METHODS.filter(m => m !== 'Task-Success-Rate'),
+        actions: PREPARE_CONTINUE_ACTIONS,
       })
       return
     }
@@ -393,7 +553,8 @@ Success Rate = (Tasks completed / Total task attempts) × 100
 **When to use it:** After a usability test session. Takes less than 5 minutes to complete.
 
 Use the "Generate questionnaire" option to create an individual questionnaire with SUS integrated.`,
-        actions: ['Generate questionnaire', 'Moderate Usability Testing'],
+        learnMoreActions: TESTING_METHODS.filter(m => m !== 'System Usability Scale'),
+        actions: PREPARE_CONTINUE_ACTIONS,
       })
       return
     }
@@ -415,7 +576,8 @@ Use the "Generate questionnaire" option to create an individual questionnaire wi
 • UserTesting — participant panel + recording
 
 **Advantages:** Large geographic reach, lower cost, flexible scheduling`,
-        actions: ['Generate questionnaire', 'Moderate Usability Testing'],
+        learnMoreActions: TESTING_METHODS.filter(m => m !== 'Remote Usability Testing'),
+        actions: PREPARE_CONTINUE_ACTIONS,
       })
       return
     }
@@ -435,7 +597,8 @@ Use the "Generate questionnaire" option to create an individual questionnaire wi
 **When to use it:** Best for comparing specific design decisions with measurable outcomes.
 
 **Tip:** Only change one variable at a time — otherwise you won't know what caused the difference.`,
-        actions: ['Generate questionnaire', 'Moderate Usability Testing'],
+        learnMoreActions: TESTING_METHODS.filter(m => m !== 'A/B Testing'),
+        actions: PREPARE_CONTINUE_ACTIONS,
       })
       return
     }
@@ -443,39 +606,174 @@ Use the "Generate questionnaire" option to create an individual questionnaire wi
     if (action === 'Choose standardized questionnaire' || action === 'Select Standardized Questionnaire') {
       await addEntry({
         role: 'assistant',
-        heading: '📋 Standardized Questionnaires',
+        heading: '📋 Choose standardized questionnaire',
         isOutcome: true,
-        content: `Standardized questionnaires help you measure usability in a reliable and comparable way.
+        content: `User experience is often difficult to measure because it mainly relies on subjective sensations and perceptions. Standardized questionnaires give you **measurable results** which you can later use as arguments in professional discussions. They have been scientifically validated and are understandable for test subjects.
 
-**SUS — System Usability Scale** (10 questions)
-The most widely used questionnaire. Quick and reliable. Score of 68+ = above average.
+**Here is a selection of standardized questionnaires:**
 
-**UMUX-Lite** (2 questions)
-Ultra-short usability measure. Correlates well with SUS. Good for longitudinal studies.
+• **System Usability Score (SUS):** 10 questions about usability in general
+• **Usability Metric for User Experience (UMUX-Lite):** Shorter alternative for SUS
+• **User Experience Questionnaire (UEQ):** 26 either-or characteristic traits to measure UX quality
+• **Questionnaire for User Interaction Satisfaction (QUIS):** 27 questions about rating of interface usability
+• **Post-Study System Usability Questionnaire (PSSUQ):** 16 items covering system usefulness and interface quality
+• **AttrakDiff:** 28 either-or characteristic items to measure Attractiveness and quality
+• **SUPR-Q:** 8 questions about usability, loyalty, and trust
+• **NASA Task Load Index (NASA-TLX):** 6 questions about workload
+• **Single Ease Question (SEQ):** 1 question about the simplicity of a user task
+• **Net Promoter Score (NPS):** 1 question about recommendation likelihood
+• **CSAT:** 1 question about customer satisfaction
 
-**UEQ — User Experience Questionnaire** (26 questions, either-or format)
-Measures classic usability plus hedonic quality (stimulation, attractiveness).
+Use the selected questionnaire across multiple testings in order to be able to substantiate your findings over time.
 
-**QUIS — Questionnaire for User Interface Satisfaction** (27 questions)
-Comprehensive. Covers screen design, terminology, feedback, and learning.
+Do you want me to go into a specific questionnaire? No problem — click on one of the questionnaire names in "Learn more" to understand it better, or click **Let's go!** to start building your questionnaire now.`,
+        learnMoreActions: ['SUS', 'UMUX-Lite', 'UEQ', 'QUIS', 'PSSUQ', 'AttrakDiff', 'SUPR-Q', 'NASA-TLX', 'SEQ', 'NPS', 'CSAT'],
+        actions: ['Generate questionnaire', ...PREPARE_CONTINUE_ACTIONS.filter(a => a !== 'Choose standardized questionnaire')],
+      })
+      return
+    }
 
-**AttrakDiff** 
-Measures pragmatic and hedonic qualities. Good for emotional aspects of UX.
+    // Individual standardized questionnaire deep-dives
+    const STANDARDIZED_Q_INFO: Record<string, { heading: string; content: string }> = {
+      'SUS': {
+        heading: '📊 System Usability Scale (SUS)',
+        content: `SUS is a 10-item, 5-point Likert scale questionnaire — the most widely used usability instrument in the world.
 
-**SUPR-Q — Standardized User Experience Percentile Rank Questionnaire**
-Designed for websites. Covers usability, trust, loyalty, and appearance.
+**How it works:**
+• 5 positively worded items (e.g. "I thought the system was easy to use")
+• 5 negatively worded items (e.g. "I found the system unnecessarily complex")
+• Alternating positive/negative reduces response bias
 
-**NASA-TLX — Task Load Index** (6 questions)
-Measures workload, not usability. Good for task-heavy interfaces.
+**Scoring:**
+• (sum of odd-item scores − 5) + (25 − sum of even-item scores) × 2.5
+• Score range: 0–100 (not a percentage)
+• ≥ 68: above average · ≥ 80: excellent · ≥ 90: world-class
 
-**SEQ — Single Ease Question** (1 question, 7-point scale)
-"How difficult was this task?" — super lightweight, post-task measure.
+**When to use:** After any usability test session. Takes < 5 minutes.`,
+      },
+      'UMUX-Lite': {
+        heading: '⚡ UMUX-Lite',
+        content: `UMUX-Lite is a 2-item usability measure derived from the 8-item UMUX.
 
-**NPS — Net Promoter Score** (1 question)
-"How likely are you to recommend this?" — measures loyalty, not usability per se.
+**The 2 items:**
+1. "[This system's] capabilities meet my requirements."
+2. "[This system] is easy to use."
 
-Use the "Generate questionnaire" option to create an individual questionnaire with any of these integrated.`,
-        actions: ['Generate questionnaire', 'Moderate Usability Testing', 'Analyze Usability Testing'],
+**Scoring:** Responses on a 7-point Likert scale. Linear formula converts to a 0–100 score that correlates strongly with SUS.
+
+**When to use:** Where a full SUS would be too long (longitudinal tracking, NPS-style benchmarking, post-sprint check-ins).`,
+      },
+      'UEQ': {
+        heading: '🎭 User Experience Questionnaire (UEQ)',
+        content: `UEQ uses 26 bipolar word pairs (e.g., "complicated ↔ simple") rated on a 7-point scale.
+
+**Six dimensions measured:**
+• Attractiveness · Perspicuity · Efficiency · Dependability (pragmatic quality)
+• Stimulation · Novelty (hedonic quality)
+
+**Benchmark:** Compare your product against 246 products in the UEQ dataset.
+
+**When to use:** When you want to distinguish between task-based usability and emotional user experience. Takes ~5 min.`,
+      },
+      'QUIS': {
+        heading: '🖥️ QUIS — Questionnaire for User Interface Satisfaction',
+        content: `QUIS has 27 hierarchical items covering: overall reactions, screen design, terminology, system information, and learning.
+
+**Subscales:** Overall · Screen · Terminology · System information · Learning
+
+**Scoring:** 9-point scale per item.
+
+**When to use:** In-depth evaluation of complex information-heavy systems. Particularly suited for lab studies.`,
+      },
+      'PSSUQ': {
+        heading: '🔬 PSSUQ — Post-Study System Usability Questionnaire',
+        content: `PSSUQ has 16 items across three subscales administered at the end of a usability study.
+
+**Subscales:**
+• System Usefulness (8 items)
+• Information Quality (4 items)
+• Interface Quality (4 items)
+
+**Scoring:** 7-point scale. Lower scores = better usability.
+
+**When to use:** Lab-based evaluations where you want subscale diagnostics beyond a single score.`,
+      },
+      'AttrakDiff': {
+        heading: '✨ AttrakDiff',
+        content: `AttrakDiff uses 28 bipolar word pairs to measure the overall appeal of an interactive product.
+
+**Four dimensions:**
+• Pragmatic Quality (PQ) — usefulness, usability
+• Hedonic Quality — Stimulation (HQ-S) — novelty, interest
+• Hedonic Quality — Identity (HQ-I) — prestige, brand
+• Attractiveness (ATT) — overall appeal
+
+**When to use:** When emotional and aesthetic dimensions of UX matter (consumer apps, brand-sensitive products).`,
+      },
+      'SUPR-Q': {
+        heading: '🌐 SUPR-Q',
+        content: `SUPR-Q (Standardized User Experience Percentile Rank Questionnaire) has 8 items for websites.
+
+**Four dimensions:** Usability · Credibility/Trust · Loyalty · Appearance
+
+**Scoring:** Composite score produces a percentile rank against a database of 150+ websites.
+
+**When to use:** Website benchmarking and competitive comparison. Compare your site's UX to industry baselines.`,
+      },
+      'NASA-TLX': {
+        heading: '🚀 NASA Task Load Index (NASA-TLX)',
+        content: `NASA-TLX measures perceived workload via 6 subscales.
+
+**Subscales:** Mental Demand · Physical Demand · Temporal Demand · Performance · Effort · Frustration
+
+**Method:** Each subscale rated 0–100. Weighted by pairwise comparisons (Raw TLX skips this step).
+
+**When to use:** Task-heavy interfaces (professional tools, medical devices, control systems). Does not measure usability per se — measures cognitive load.`,
+      },
+      'SEQ': {
+        heading: '1️⃣ Single Ease Question (SEQ)',
+        content: `SEQ is a single 7-point scale administered after each task.
+
+**The question:** "Overall, how would you rate the difficulty of this task?"
+(1 = Very Difficult → 7 = Very Easy)
+
+**Benchmark:** Mean score of 5.5 is typical for usable systems.
+
+**When to use:** After every task in a usability test to track per-task difficulty. Very low overhead, high reliability.`,
+      },
+      'NPS': {
+        heading: '⭐ Net Promoter Score (NPS)',
+        content: `NPS measures loyalty with a single question on a 0–10 scale.
+
+**The question:** "How likely are you to recommend [product] to a friend or colleague?"
+
+**Scoring:**
+• 0–6: Detractors · 7–8: Passives · 9–10: Promoters
+• NPS = % Promoters − % Detractors (range: −100 to +100)
+
+**When to use:** Longitudinal brand and loyalty tracking. Requires ≥ 20 responses for statistical meaning. Does not measure usability directly.`,
+      },
+      'CSAT': {
+        heading: '😊 CSAT — Customer Satisfaction Score',
+        content: `CSAT captures immediate satisfaction with a single question.
+
+**The question:** "How satisfied were you with [product/feature/task]?" (1–5 scale)
+
+**Scoring:** % of respondents who answered 4 or 5 = your CSAT score
+
+**When to use:** Quick pulse checks after a specific interaction or feature. Always pair with an open-ended follow-up ("Why did you give this rating?") for qualitative context.`,
+      },
+    }
+
+    if (action in STANDARDIZED_Q_INFO) {
+      const info = STANDARDIZED_Q_INFO[action]
+      await addEntry({
+        role: 'assistant',
+        heading: info.heading,
+        isOutcome: true,
+        content: info.content,
+        learnMoreActions: Object.keys(STANDARDIZED_Q_INFO).filter(k => k !== action),
+        actions: ['Generate questionnaire', 'Moderate Testing', 'Analyze Testing', 'Complete Phase'],
       })
       return
     }
@@ -484,14 +782,14 @@ Use the "Generate questionnaire" option to create an individual questionnaire wi
       await addEntry({
         role: 'assistant',
         heading: '📝 Generate Questionnaire',
-        content: 'What do you want to find out in your interview or testing? Please describe your goals so I can suggest the best questionnaire building blocks.',
-        actions: [],
+        content: 'What are the major goals of your usability testing? Describe what you want to find out — I will suggest the best building blocks for your questionnaire.',
+        actions: ['Generate generic questionnaire'],
       })
       setPendingQuestionnaireGoal(true)
       return
     }
 
-    if (action === 'Moderate Usability Testing') {
+    if (action === 'Moderate Testing' || action === 'Moderate Usability Testing') {
       await addEntry({
         role: 'assistant',
         heading: '🎤 Moderate Usability Testing',
@@ -507,12 +805,12 @@ Use the "Generate questionnaire" option to create an individual questionnaire wi
 7. **Close the session** — Thank the participant, ask for final thoughts, collect any questionnaires
 
 💡 Don't take negative results personally. Every problem you discover is a chance to improve your product!`,
-        actions: ['Analyze Usability Testing', 'Complete Testing'],
+        actions: ['Analyze Testing', 'Complete Phase'],
       })
       return
     }
 
-    if (action === 'Analyze Usability Testing' || action === 'Evaluate Usability Testing') {
+    if (action === 'Analyze Testing' || action === 'Analyze Usability Testing' || action === 'Evaluate Usability Testing') {
       await addEntry({
         role: 'assistant',
         heading: '🔍 Analyze Usability Testing',
@@ -530,14 +828,76 @@ Use the "Generate questionnaire" option to create an individual questionnaire wi
 7. **Communicate findings** — Share results with your team through a report or presentation
 
 💡 Tip: Use affinity mapping (sticky notes, Miro) to cluster observations visually.`,
-        actions: ['Complete Testing'],
+        actions: ['Complete Phase'],
       })
       return
     }
 
     if (action === 'Complete Testing' || action === 'Complete Phase' || action === 'Complete Development Process') {
-      setView('summary')
-      completePhase().catch(console.error)
+      if (completionPosted.current) return
+      completionPosted.current = true
+
+      await addEntry({ role: 'user', content: 'Complete Phase' })
+
+      // Latest questionnaire artifact
+      const questionnaireEntries = entries.filter(e => e.researchContent && e.researchLabel)
+      const latestQuestionnaire = questionnaireEntries[questionnaireEntries.length - 1]
+
+      // Standardized questionnaire entries
+      const stdQNames = ['SUS','UMUX-Lite','UEQ','QUIS','PSSUQ','AttrakDiff','SUPR-Q','NASA-TLX','SEQ','NPS','CSAT']
+      const stdQEntries = entries.filter(e =>
+        e.isOutcome && e.heading && stdQNames.some(q => e.heading!.includes(q))
+      )
+      const latestStdQ = stdQEntries[stdQEntries.length - 1]
+
+      const summaryLines: string[] = [
+        `You have completed the Testing phase! Your usability test is prepared and ready to run.`,
+        ``,
+      ]
+
+      if (latestQuestionnaire) {
+        summaryLines.push(`**📋 Questionnaire ready for download**`)
+        summaryLines.push(`• ${latestQuestionnaire.researchLabel ?? 'Usability Questionnaire'}`)
+        summaryLines.push(``)
+      }
+
+      if (latestStdQ) {
+        summaryLines.push(`**📊 Recommended standardized questionnaire**`)
+        summaryLines.push(`• ${latestStdQ.heading}`)
+        summaryLines.push(``)
+        const previewLines = latestStdQ.content.split('\n').filter(Boolean).slice(0, 3)
+        previewLines.forEach(l => summaryLines.push(l))
+        summaryLines.push(``)
+      }
+
+      summaryLines.push(`💡 Run your tests, collect the data, and use the insights to iterate on your design.`)
+
+      const summaryArtifacts = questionnaireEntries.map(e => ({
+        heading: e.heading ?? 'Questionnaire',
+        researchContent: e.researchContent!,
+        researchLabel: e.researchLabel ?? 'Questionnaire.pdf',
+      }))
+
+      await addEntry({
+        role: 'assistant',
+        heading: '✅ Testing — complete',
+        content: summaryLines.join('\n'),
+        isOutcome: true,
+        summarySectionArtifacts: summaryArtifacts.length > 0 ? summaryArtifacts : undefined,
+        actions: ['View total project summary', 'Go to start screen'],
+      })
+
+      void completePhase()
+      return
+    }
+
+    if (action === 'View total project summary') {
+      window.location.href = `/${projectId}/complete`
+      return
+    }
+
+    if (action === 'Go to start screen') {
+      window.location.href = '/'
       return
     }
 
@@ -562,100 +922,6 @@ Use the "Generate questionnaire" option to create an individual questionnaire wi
     </div>
   )
 
-  if (view === 'summary') {
-    return (
-      <PhaseLayout
-        phaseId="testing"
-        phaseLabel="Testing"
-        projectName={project?.name}
-        onSend={(text) => handleAction(text)}
-        scrollToTop
-      >
-        <div className="rounded-2xl p-7 mb-8" style={{ background: 'var(--color-surface)', border: '1.5px solid rgba(52,211,153,0.35)' }}>
-          <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl mb-5" style={{ background: 'rgba(52,211,153,0.12)', border: '1px solid rgba(52,211,153,0.3)' }}>
-            ✅
-          </div>
-          <h2 className="text-xl font-bold mb-2" style={{ color: '#e8eaf0' }}>
-            🧪 Testing — complete
-          </h2>
-          <p className="text-sm leading-relaxed mb-6" style={{ color: '#a0a6bc' }}>
-            Super! You have successfully developed your idea user-centered through all phases. You have not only gathered important insights, but implemented them thoughtfully in your design.
-          </p>
-
-          {summaryInsights.length > 0 && (
-            <div className="mb-6">
-              <h3 className="text-sm font-bold mb-3" style={{ color: '#e8eaf0' }}>💡 Key findings from this phase</h3>
-              <div className="flex flex-col gap-2">
-                {summaryInsights.map((insight, i) => (
-                  <div key={i} className="rounded-xl px-4 py-3" style={{ background: 'var(--color-surface-2)', border: '1.5px solid var(--color-border)' }}>
-                    <p className="text-sm font-semibold mb-1" style={{ color: '#e8eaf0' }}>{insight.heading}</p>
-                    <p className="text-xs leading-relaxed" style={{ color: '#8b91a8' }}>{insight.excerpt}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {entries.filter(e => e.researchContent && e.heading?.toLowerCase().includes('questionnaire')).length > 0 && (
-            <div className="mb-6">
-              <h3 className="text-sm font-bold mb-3" style={{ color: '#e8eaf0' }}>📋 Created Questionnaires</h3>
-              <div className="flex flex-col gap-2">
-                {entries
-                  .filter(e => e.researchContent && e.heading?.toLowerCase().includes('questionnaire'))
-                  .map((e, i) => (
-                    <div key={i} className="rounded-xl px-4 py-3 flex items-center justify-between" style={{ background: 'var(--color-surface-2)', border: '1.5px solid var(--color-border)' }}>
-                      <p className="text-sm font-semibold" style={{ color: '#e8eaf0' }}>{e.heading ?? 'Questionnaire'}</p>
-                      <button
-                        onClick={() => {
-                          if (e.researchContent) {
-                            const blob = new Blob([e.researchContent], { type: 'text/html' })
-                            const url = URL.createObjectURL(blob)
-                            const a = document.createElement('a')
-                            a.href = url
-                            a.download = 'QuestionnaireUsabilityTesting.html'
-                            a.click()
-                            URL.revokeObjectURL(url)
-                          }
-                        }}
-                        className="flex items-center gap-1 text-xs px-3 py-1 rounded-lg"
-                        style={{ background: 'rgba(108,99,255,0.15)', color: '#6c63ff', border: '1px solid rgba(108,99,255,0.3)' }}
-                      >
-                        ⬇ Download
-                      </button>
-                    </div>
-                  ))}
-              </div>
-            </div>
-          )}
-
-          <div className="flex flex-col gap-3">
-            <p className="text-sm text-center" style={{ color: '#a0a6bc' }}>Are you ready to complete the full process?</p>
-            <button
-              onClick={() => completePhase('complete')}
-              className="w-full px-5 py-3 rounded-xl text-sm font-semibold transition-colors"
-              style={{ background: 'var(--color-accent)', color: '#fff' }}
-              onMouseEnter={e => (e.currentTarget.style.background = 'var(--color-accent-hover)')}
-              onMouseLeave={e => (e.currentTarget.style.background = 'var(--color-accent)')}
-            >
-              Complete the process →
-            </button>
-            <button
-              onClick={() => setView('chat')}
-              className="w-full px-5 py-3 rounded-xl text-sm font-semibold transition-colors"
-              style={{ background: 'var(--color-surface-2)', color: '#e8eaf0', border: '1.5px solid var(--color-border)' }}
-              onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--color-accent)')}
-              onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--color-border)')}
-            >
-              Repeat
-            </button>
-          </div>
-        </div>
-
-        <p className="text-xs font-medium mb-6" style={{ color: '#5a5f78' }}>↓ Conversation history</p>
-        {entries.map(e => <ChatMessage key={e.id} entry={e} onAction={handleAction} />)}
-      </PhaseLayout>
-    )
-  }
 
   return (
     <PhaseLayout

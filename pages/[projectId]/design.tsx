@@ -265,12 +265,12 @@ function getMethodContext(action: string) {
   if (DESIGN_STAGE_METHODS.includes(action)) {
     return {
       learnMoreActions: DESIGN_STAGE_METHODS.filter(item => item !== action),
-      actions: ['Generate design', 'Create designs', 'Complete Design'],
+      actions: ['Generate design', 'Get design proposals', 'Get inspiration list', 'Complete Design'],
     }
   }
   return {
     learnMoreActions: DESIGN_STAGE_METHODS.filter(item => item !== action),
-    actions: ['Generate design', 'Create designs', 'Complete Design'],
+    actions: ['Generate design', 'Get design proposals', 'Get inspiration list', 'Complete Design'],
   }
 }
 
@@ -320,7 +320,7 @@ Typically, this phase is divided into 2-3 stages:
 
 Do you want me to go into specific methods? No problem! I am happy to help you use methods purposefully and implement them.`,
     learnMoreActions: DESIGN_STAGE_METHODS,
-    actions: ['Complete Design'],
+    actions: ['Generate design', 'Get design proposals', 'Get inspiration list', 'Complete Design'],
   })
 }
 
@@ -553,21 +553,32 @@ To capture your idea, I use the concept sheet. Please answer all questions so th
           ...entries.slice(-8).map(e => ({ role: e.role as 'user' | 'assistant', content: e.heading ? `${e.heading}\n${e.content}` : e.content })),
           { role: 'user' as const, content: 'Based on all the project information and research collected so far, generate 3–5 concrete design proposals for key screens or areas of this product. For each proposal describe: what screen/area it covers, the key UI elements, layout structure, and interaction pattern. Be specific and actionable.' },
         ]
-        const res = await fetch('/api/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messages: history, phase: 'design', phaseLabel: 'Design', projectContext }),
-        })
-        if (!res.ok) {
-          const msg = await readApiError(res)
+        const [textRes, imagesRes] = await Promise.all([
+          fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ messages: history, phase: 'design', phaseLabel: 'Design', projectContext }),
+          }),
+          fetch('/api/generate-design-images', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ proposalsText: projectContext, projectContext }),
+          }),
+        ])
+
+        if (!textRes.ok) {
+          const msg = await readApiError(textRes)
           await addEntry({ role: 'assistant', heading: '⚠️ AI error', content: msg, actions: ['Generate concrete design', 'Get inspiration list', 'Complete Design'] })
           return
         }
-        const data = await res.json() as ChatResponse
+        const textData = await textRes.json() as ChatResponse
+        const imagesData = imagesRes.ok ? await imagesRes.json() as { images: Array<{ label: string; url: string }> } : { images: [] }
+
         await addEntry({
           role: 'assistant',
-          heading: data.heading || '🖼️ Design proposals',
-          content: data.content,
+          heading: textData.heading || '🖼️ Design proposals',
+          content: textData.content,
+          designImages: imagesData.images.length > 0 ? imagesData.images : undefined,
           isOutcome: true,
           actions: ['Generate concrete design', 'Get inspiration list', 'Complete Design'],
         })
@@ -583,25 +594,24 @@ To capture your idea, I use the concept sheet. Please answer all questions so th
     if (action === 'Generate inspiration list' || action === 'Get inspiration list') {
       setThinking(true)
       try {
-        const history: APIChatMessage[] = [
-          ...entries.slice(-8).map(e => ({ role: e.role as 'user' | 'assistant', content: e.heading ? `${e.heading}\n${e.content}` : e.content })),
-          { role: 'user' as const, content: 'Based on this product concept, generate a curated list of 6–8 design inspiration sources. For each source, provide a real website name, a plausible URL (format: https://example.com/path), and one sentence explaining why it is relevant to this product. Focus on direct product comparisons, design systems, and relevant UI pattern libraries.' },
-        ]
-        const res = await fetch('/api/chat', {
+        const res = await fetch('/api/design-inspiration', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messages: history, phase: 'design', phaseLabel: 'Design', projectContext }),
+          body: JSON.stringify({ projectContext }),
         })
         if (!res.ok) {
           const msg = await readApiError(res)
           await addEntry({ role: 'assistant', heading: '⚠️ AI error', content: msg, actions: ['Generate concrete design', 'Get design proposals', 'Complete Design'] })
           return
         }
-        const data = await res.json() as ChatResponse
+        const data = await res.json() as { heading: string; intro: string; sources: Array<{ name: string; url: string; description: string }>; disclaimer: string }
         await addEntry({
           role: 'assistant',
           heading: data.heading || '🔗 Design inspiration',
-          content: data.content,
+          content: data.intro || 'Here are some design inspiration sources relevant to your product:',
+          competitorLinks: data.sources,
+          competitorLinksIntro: data.intro,
+          competitorLinksDisclaimer: data.disclaimer,
           isOutcome: true,
           actions: ['Generate concrete design', 'Get design proposals', 'Complete Design'],
         })
@@ -618,34 +628,86 @@ To capture your idea, I use the concept sheet. Please answer all questions so th
       if (completionPosted.current) return
       completionPosted.current = true
 
-      const artifacts = entries.filter(e => e.researchContent && e.researchLabel)
-      const artifactList = artifacts.length > 0
-        ? artifacts.map(e => `• ${e.researchLabel}`).join('\n')
-        : '• No downloadable files generated'
+      const allArtifacts = entries.filter(e => e.researchContent && e.researchLabel)
+      const conceptSheet = allArtifacts.filter(e => e.researchLabel?.toLowerCase().includes('concept')).slice(-1)[0]
+      const designSpec = allArtifacts.filter(e => e.isDesignSpec || e.researchLabel?.toLowerCase().includes('design spec')).slice(-1)[0]
 
-      const outcomes = entries.filter(e => e.isOutcome && !e.researchContent)
-      const outcomeList = outcomes.length > 0
-        ? outcomes.slice(-3).map(e => `• ${e.heading ?? 'Design output'}`).join('\n')
-        : ''
+      // Design images entries
+      const imageEntries = entries.filter(e => e.designImages && e.designImages.length > 0)
+      const latestImages = imageEntries[imageEntries.length - 1]
+
+      // Design proposal
+      const proposalEntries = entries.filter(e => e.heading?.toLowerCase().includes('proposal') && e.content.length > 50)
+      const latestProposal = proposalEntries[proposalEntries.length - 1]
+
+      // Inspiration links
+      const inspirationEntry = entries.filter(e => e.competitorLinks && e.heading?.toLowerCase().includes('inspir')).slice(-1)[0]
+
+      // Methods used
+      const DESIGN_METHODS: Record<string, string> = {
+        'Scribbles': 'Low-fidelity paper sketches to explore layout concepts',
+        'Wireframes': 'Structural blueprints showing layout without visual design',
+        'Mock-ups': 'High-fidelity static visual representations of the design',
+        'Prototyping': 'Interactive model of the product for user testing',
+        'Mood Board': 'Visual collage to define the aesthetic direction',
+        'Style Guide': 'Documented visual standards: colors, typography, components',
+      }
+      const usedMethods = entries
+        .filter(e => e.isOutcome && e.heading && Object.keys(DESIGN_METHODS).some(m => e.heading!.includes(m)))
+        .map(e => Object.keys(DESIGN_METHODS).find(m => e.heading!.includes(m))!)
+        .filter((v, i, arr) => arr.indexOf(v) === i)
 
       const nextPhaseIdx = project?.phases.findIndex(p => p.id === 'design') ?? -1
       const nextPhase = project?.phases.slice(nextPhaseIdx + 1).find(p => p.status !== 'done')
       const nextLabel = nextPhase?.label ?? 'Testing'
       const nextId = nextPhase?.id ?? 'testing'
 
+      const artifacts = [conceptSheet, designSpec].filter((x): x is NonNullable<typeof x> => !!x)
+
+      const summaryLines: string[] = [
+        `Great work! You have completed the Design phase and created tangible design outputs.`,
+        ``,
+      ]
+      if (artifacts.length > 0) {
+        summaryLines.push(`**📎 Created in this phase**`)
+        artifacts.forEach(e => summaryLines.push(`• 📄 ${e.researchLabel ?? e.heading}`))
+        summaryLines.push(``)
+      }
+      if (latestImages?.designImages?.length) {
+        summaryLines.push(`**🖼️ Generated design images (${latestImages.designImages.length})**`)
+        latestImages.designImages.forEach(img => summaryLines.push(`• ${img.label}`))
+        summaryLines.push(``)
+      }
+      if (latestProposal) {
+        summaryLines.push(`**📝 Latest design proposal**`)
+        const preview = latestProposal.content.split('\n').filter(Boolean).slice(0, 2).join(' ').slice(0, 130)
+        summaryLines.push(`${preview}…`)
+        summaryLines.push(``)
+      }
+      if (inspirationEntry?.competitorLinks?.length) {
+        summaryLines.push(`**🔗 Inspiration links (${inspirationEntry.competitorLinks.length})**`)
+        inspirationEntry.competitorLinks.slice(0, 3).forEach(c => summaryLines.push(`• ${c.name}`))
+        summaryLines.push(``)
+      }
+      if (usedMethods.length > 0) {
+        summaryLines.push(`**🎨 Methods used**`)
+        usedMethods.forEach(m => summaryLines.push(`• **${m}** — ${DESIGN_METHODS[m]}`))
+        summaryLines.push(``)
+      }
+      summaryLines.push(`Ready to move on? Let's start testing.`)
+
+      const summaryArtifacts = artifacts.filter(e => e.researchContent).map(e => ({
+        heading: e.heading ?? e.researchLabel ?? 'File',
+        researchContent: e.researchContent!,
+        researchLabel: e.researchLabel ?? 'file.pdf',
+      }))
+
       await addEntry({
         role: 'assistant',
         heading: '✅ Design — complete',
-        content: `Great work! You have completed the Design phase. Here is a summary of what you created:
-
-**Files created in this phase:**
-${artifactList}
-${outcomeList ? `\n**Key outputs:**\n${outcomeList}` : ''}
-
-💡 Tip: Upload results or documents here to access insights at a later stage.
-
-Are you ready for the next phase?`,
+        content: summaryLines.join('\n'),
         isOutcome: true,
+        summarySectionArtifacts: summaryArtifacts.length > 0 ? summaryArtifacts : undefined,
         actions: [`Start ${nextLabel} Phase`],
       })
 

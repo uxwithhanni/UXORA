@@ -175,6 +175,28 @@ export default function HomePage() {
             </div>
           )}
 
+          {/* ── Library CTA ── */}
+          <div className="w-full max-w-xl mb-6">
+            <button
+              onClick={() => router.push('/library')}
+              className="w-full flex items-center gap-4 rounded-2xl px-5 py-4 transition-colors text-left"
+              style={{ background: 'var(--color-surface)', border: '1.5px solid var(--color-border)' }}
+              onMouseEnter={e => (e.currentTarget.style.borderColor = 'rgba(108,99,255,0.4)')}
+              onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--color-border)')}
+            >
+              <div className="text-3xl flex-shrink-0">📚</div>
+              <div>
+                <p className="font-semibold text-sm" style={{ color: '#e8eaf0' }}>Library</p>
+                <p className="text-xs mt-0.5" style={{ color: '#8b91a8' }}>
+                  All generated files and completed projects — find personas, user stories, questionnaires and more.
+                </p>
+              </div>
+              <svg className="ml-auto flex-shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ color: '#5a5f78' }}>
+                <path d="M9 18l6-6-6-6"/>
+              </svg>
+            </button>
+          </div>
+
           {/* ── Explore carousel ── */}
           <div className="w-full max-w-2xl">
             <div className="flex items-center justify-between mb-3">

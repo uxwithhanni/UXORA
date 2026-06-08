@@ -21,6 +21,7 @@
 
 html, body, #__next {
   height: 100%;
+  overflow: hidden;
   background-color: var(--color-bg);
   color: var(--color-text);
   font-family: 'Inter', system-ui, sans-serif;

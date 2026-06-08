@@ -493,40 +493,41 @@ A persona represents a user group — make sure the fictional character doesn't 
       const phaseOrder = project?.phases ?? []
       const defineIdx = phaseOrder.findIndex(p => p.id === 'define')
       const next = defineIdx >= 0 ? phaseOrder.slice(defineIdx + 1).find(p => p.status !== 'done') : undefined
-      const nextId = (next?.id ?? 'ideation') as PhaseId
       const nextLabel = next?.label ?? 'Ideation'
 
-      // Build summary lines from current entries
-      const outcomeEntries = entries.filter(e => e.isOutcome && e.role === 'assistant')
-      const artifactLines = outcomeEntries
-        .filter(e => e.researchLabel)
-        .map(e => `• 📊 ${e.researchLabel}`)
-      const insightLines = outcomeEntries
-        .filter(e => !e.researchLabel && e.heading && e.content.length > 20)
-        .slice(0, 5)
-        .map(e => `• ${e.heading}`)
+      // Build rich summary with specific artifact types
+      const allArtifacts = entries.filter(e => e.researchContent && e.researchLabel)
+      const personaTemplate = allArtifacts.filter(e => e.researchLabel?.toLowerCase().includes('persona') && e.researchLabel?.toLowerCase().includes('template')).slice(-1)[0]
+      const personas = allArtifacts.filter(e => e.researchLabel?.toLowerCase().includes('persona') && !e.researchLabel?.toLowerCase().includes('template')).slice(-1)[0]
+      const userStories = allArtifacts.filter(e => e.researchLabel?.toLowerCase().includes('user stor') || e.heading?.toLowerCase().includes('user stor')).slice(-1)[0]
+      const problemStatement = allArtifacts.filter(e => e.researchLabel?.toLowerCase().includes('problem') || e.heading?.toLowerCase().includes('problem statement')).slice(-1)[0]
+      const povStatement = allArtifacts.filter(e => e.researchLabel?.toLowerCase().includes('pov') || e.heading?.toLowerCase().includes('pov')).slice(-1)[0]
+
+      const artifacts = [personaTemplate, personas, userStories, problemStatement, povStatement].filter((x): x is NonNullable<typeof x> => !!x)
 
       const summaryLines: string[] = [
         `Great work! You have now defined who your users are, what problems they face, and what your product needs to solve.`,
         ``,
       ]
-      if (artifactLines.length > 0) {
+      if (artifacts.length > 0) {
         summaryLines.push(`**📎 Created in this phase**`)
-        summaryLines.push(...artifactLines)
-        summaryLines.push(``)
-      }
-      if (insightLines.length > 0) {
-        summaryLines.push(`**💡 Key outputs**`)
-        summaryLines.push(...insightLines)
+        artifacts.forEach(e => summaryLines.push(`• 📄 ${e.researchLabel ?? e.heading}`))
         summaryLines.push(``)
       }
       summaryLines.push(`Ready to move on? Let's start ideating solutions.`)
+
+      const summaryArtifacts = artifacts.filter(e => e.researchContent).map(e => ({
+        heading: e.heading ?? e.researchLabel ?? 'File',
+        researchContent: e.researchContent!,
+        researchLabel: e.researchLabel ?? 'file.pdf',
+      }))
 
       await addEntry({
         role: 'assistant',
         heading: '🎯 Define — complete',
         content: summaryLines.join('\n'),
         isOutcome: true,
+        summarySectionArtifacts: summaryArtifacts.length > 0 ? summaryArtifacts : undefined,
         actions: [`Start ${nextLabel} Phase`],
       })
       completePhase().catch(console.error)

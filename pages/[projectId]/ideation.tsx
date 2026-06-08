@@ -357,20 +357,45 @@ export default function IdeationPage() {
       const next = ideationIdx >= 0 ? phases.slice(ideationIdx + 1).find(p => p.status !== 'done') : undefined
       const nextLabel = next?.label ?? 'Design'
 
-      // Build summary from outcome entries
-      const outcomeEntries = entries.filter(e => e.isOutcome && e.role === 'assistant')
-      const insightLines = outcomeEntries
-        .filter(e => e.heading && e.content.length > 20)
-        .slice(0, 5)
-        .map(e => `• ${e.heading}`)
+      // Build summary with methods used and descriptions
+      const METHOD_DESCRIPTIONS: Record<string, string> = {
+        'Braindump': 'Rapid idea generation — write every idea without filtering',
+        'Brainwriting': 'Silent parallel idea generation passed between participants',
+        'How might we?': 'Reframe problems as opportunity questions to spark ideas',
+        '5-Whys': 'Root-cause analysis — ask "why" 5 times to find the real problem',
+        'SCAMPER': 'Structured ideation via Substitute, Combine, Adapt, Modify, Put to other use, Eliminate, Reverse',
+        'Challenge assumptions': 'List and question the assumptions behind your product',
+        '6 Thinking Hats': 'Parallel thinking from 6 different perspectives',
+        'Crazy8': '8 rough sketches in 8 minutes to force divergent thinking',
+        'Card Sorting': 'Participants organise items into groups to reveal mental models',
+        'Affinity Mapping': 'Cluster ideas/observations by theme to find patterns',
+        'Mind Mapping': 'Visual branching diagram to explore connections between ideas',
+        'Themecluster': 'Group ideas by theme to find the strongest clusters',
+        'Heatmap': 'Dot-voting to identify most-popular ideas at a glance',
+        'Pairwise comparison': 'Compare ideas head-to-head to find the strongest',
+        'Risk/Reward chart': 'Plot ideas by risk vs reward to prioritise',
+        'User Value Ranking': 'Rank ideas by user value and implementation effort',
+      }
+
+      const usedMethods = entries
+        .filter(e => e.isOutcome && e.heading)
+        .map(e => {
+          const raw = (e.heading ?? '').replace(/^[^A-Za-z]+/, '').trim()
+          return Object.keys(METHOD_DESCRIPTIONS).find(m => raw.includes(m) || e.heading!.includes(m)) ?? null
+        })
+        .filter((v): v is string => v !== null)
+        .filter((v, i, arr) => arr.indexOf(v) === i)
 
       const summaryLines: string[] = [
         `Super! You have gathered enough ideas and carefully evaluated them. You now have a direction to move forward.`,
         ``,
       ]
-      if (insightLines.length > 0) {
+      if (usedMethods.length > 0) {
         summaryLines.push(`**💡 Methods used in this phase**`)
-        summaryLines.push(...insightLines)
+        usedMethods.forEach(m => {
+          const desc = METHOD_DESCRIPTIONS[m] ?? ''
+          summaryLines.push(`• **${m}**${desc ? ` — ${desc}` : ''}`)
+        })
         summaryLines.push(``)
       }
       summaryLines.push(`Ready to move on? Let's start designing.`)

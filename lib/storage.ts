@@ -13,6 +13,20 @@ export async function saveProject(project: Project): Promise<void> {
 export async function getProject(id: string): Promise<Project | null> {
   return localforage.getItem<Project>(`project:${id}`)
 }
+export async function deleteProject(id: string): Promise<void> {
+  // Remove project record
+  await localforage.removeItem(`project:${id}`)
+  // Remove all chat entries for this project
+  const keys = await localforage.keys()
+  for (const k of keys) {
+    if (k.startsWith(`chat:${id}:`) || k === `questionnaire:${id}`) {
+      await localforage.removeItem(k)
+    }
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('uxora:project-updated', { detail: { projectId: id } }))
+  }
+}
 export async function listProjects(): Promise<Project[]> {
   const keys = await localforage.keys()
   const projects: Project[] = []
@@ -80,5 +94,19 @@ export async function listLibraryItems(): Promise<LibraryItem[]> {
     }
   }
   return items
+}
+
+/** Load chat entries for every phase of a project in one call. */
+export async function listAllChatEntries(projectId: string): Promise<Record<string, ChatEntry[]>> {
+  const keys = await localforage.keys()
+  const result: Record<string, ChatEntry[]> = {}
+  for (const k of keys) {
+    if (k.startsWith(`chat:${projectId}:`)) {
+      const phaseId = k.replace(`chat:${projectId}:`, '')
+      const entries = await localforage.getItem<ChatEntry[]>(k)
+      if (entries) result[phaseId] = entries
+    }
+  }
+  return result
 }
 

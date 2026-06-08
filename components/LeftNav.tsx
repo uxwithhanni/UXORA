@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef } from 'react'
 import Image from 'next/image'
 import { useRouter } from 'next/router'
 import type { Project } from '../types/project'
-import { listProjects } from '../lib/storage'
+import { listProjects, deleteProject } from '../lib/storage'
 import { logout, getCurrentUser } from '../lib/auth'
 
 export default function LeftNav() {
@@ -11,6 +11,7 @@ export default function LeftNav() {
   const [projects, setProjects] = useState<Project[]>([])
   const [openProjectId, setOpenProjectId] = useState<string | null>(null)
   const [profileOpen, setProfileOpen] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<Project | null>(null)
   const profileRef = useRef<HTMLDivElement>(null)
   const user = typeof window !== 'undefined' ? getCurrentUser() : null
   const initial = (user?.username?.[0] ?? '?').toUpperCase()
@@ -44,15 +45,35 @@ export default function LeftNav() {
   // Derive the currently-open project object from the id
   const openProject = projects.find(p => p.id === openProjectId) ?? null
 
-  // Show ALL phases — including locked/upcoming ones so user can see the full roadmap
-  const visiblePhases = openProject?.phases ?? []
+  // Show ALL phases except 'complete' — that is rendered separately as a dedicated link below
+  const visiblePhases = (openProject?.phases ?? []).filter(ph => ph.id !== 'complete')
+
+  // Filter to projects that should show in nav (showInNav !== false)
+  const navProjects = projects.filter(p => p.showInNav !== false)
 
   function handleLogout() {
     logout()
     router.push('/login')
   }
 
+  async function confirmDelete() {
+    if (!deleteTarget) return
+    await deleteProject(deleteTarget.id)
+    setDeleteTarget(null)
+    setOpenProjectId(null)
+    // Navigate away if we deleted the current project
+    if (deleteTarget.id === projectId) router.push('/')
+  }
+
+  // A project is "complete" if ALL UX phases are done
+  function isProjectComplete(p: Project) {
+    return p.phases
+      .filter(ph => ['understand','define','ideation','design','testing'].includes(ph.id))
+      .every(ph => ph.status === 'done')
+  }
+
   return (
+    <>
     <nav
       className="flex flex-col h-full border-r border-border bg-surface"
       style={{ width: 'var(--sidebar-width)', minWidth: 'var(--sidebar-width)' }}
@@ -86,14 +107,31 @@ export default function LeftNav() {
 
         {/* Projects list */}
         <div className="text-xs font-semibold text-muted uppercase tracking-wider px-3 mb-2">Projects</div>
-        {projects.slice(0, 10).map(p => (
+        {navProjects.slice(0, 10).map(p => (
           <div key={p.id}>
-            <button
-              onClick={() => setOpenProjectId(p.id === openProjectId ? null : p.id)}
-              className={`w-full text-left px-3 py-2 text-sm rounded hover:bg-surface-2 text-text ${p.id === openProjectId ? 'bg-surface-2 text-accent' : ''}`}
-            >
-              {p.name}
-            </button>
+            <div className="flex items-center group">
+              <button
+                onClick={() => setOpenProjectId(p.id === openProjectId ? null : p.id)}
+                className={`flex-1 text-left px-3 py-2 text-sm rounded hover:bg-surface-2 text-text ${p.id === openProjectId ? 'bg-surface-2 text-accent' : ''}`}
+              >
+                {p.name}
+              </button>
+              {/* Delete button — only for incomplete projects, shown on hover */}
+              {!isProjectComplete(p) && (
+                <button
+                  onClick={e => { e.stopPropagation(); setDeleteTarget(p) }}
+                  title="Delete project"
+                  className="opacity-0 group-hover:opacity-100 flex-shrink-0 mr-1 p-1.5 rounded transition-opacity"
+                  style={{ color: '#5a5f78' }}
+                  onMouseEnter={e => (e.currentTarget.style.color = '#f87171')}
+                  onMouseLeave={e => (e.currentTarget.style.color = '#5a5f78')}
+                >
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+                  </svg>
+                </button>
+              )}
+            </div>
 
             {/* Phase tree for open project */}
             {p.id === openProjectId && openProject && (
@@ -194,6 +232,23 @@ export default function LeftNav() {
                     </button>
                   )
                 })}
+
+                {/* Complete summary link — shown when all UX phases are done */}
+                {openProject.phases.filter(ph => ['understand','define','ideation','design','testing'].includes(ph.id)).every(ph => ph.status === 'done') && (
+                  <button
+                    onClick={() => router.push(`/${p.id}/complete`)}
+                    className="w-full text-left px-3 py-2 rounded-lg flex items-center gap-3 transition-colors"
+                    style={{
+                      background: router.pathname.endsWith('/complete') ? 'rgba(52,211,153,0.15)' : 'transparent',
+                      color: '#34d399',
+                    }}
+                    onMouseEnter={e => { if (!router.pathname.endsWith('/complete')) (e.currentTarget as HTMLButtonElement).style.background = 'rgba(52,211,153,0.08)' }}
+                    onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = router.pathname.endsWith('/complete') ? 'rgba(52,211,153,0.15)' : 'transparent' }}
+                  >
+                    <span className="w-4 h-4 rounded-full flex items-center justify-center text-xs flex-shrink-0" style={{ background: 'rgba(52,211,153,0.15)', border: '1.5px solid #34d399' }}>✓</span>
+                    <span className="text-xs font-semibold">Complete</span>
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -302,5 +357,49 @@ export default function LeftNav() {
         </div>
       </div>
     </nav>
+
+    {/* Delete confirmation modal */}
+    {deleteTarget && (
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center p-4"
+        style={{ background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)' }}
+        onClick={() => setDeleteTarget(null)}
+      >
+        <div
+          className="rounded-2xl p-6 w-full max-w-sm"
+          style={{ background: 'var(--color-surface)', border: '1.5px solid var(--color-border)' }}
+          onClick={e => e.stopPropagation()}
+        >
+          <div className="text-3xl mb-4 text-center">🗑️</div>
+          <h2 className="text-base font-bold text-center mb-2" style={{ color: '#e8eaf0' }}>
+            Delete project?
+          </h2>
+          <p className="text-sm text-center mb-6" style={{ color: '#8b91a8' }}>
+            "<strong style={{ color: '#c0c4d6' }}>{deleteTarget.name}</strong>" and all its data will be permanently deleted. This cannot be undone.
+          </p>
+          <div className="flex gap-3">
+            <button
+              onClick={() => setDeleteTarget(null)}
+              className="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors"
+              style={{ background: 'var(--color-surface-2)', color: '#e8eaf0', border: '1.5px solid var(--color-border)' }}
+              onMouseEnter={e => (e.currentTarget.style.borderColor = 'rgba(108,99,255,0.4)')}
+              onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--color-border)')}
+            >
+              Cancel
+            </button>
+            <button
+              onClick={confirmDelete}
+              className="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors"
+              style={{ background: 'rgba(239,68,68,0.15)', color: '#f87171', border: '1.5px solid rgba(239,68,68,0.3)' }}
+              onMouseEnter={e => (e.currentTarget.style.background = 'rgba(239,68,68,0.25)')}
+              onMouseLeave={e => (e.currentTarget.style.background = 'rgba(239,68,68,0.15)')}
+            >
+              Delete
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+    </>
   )
 }

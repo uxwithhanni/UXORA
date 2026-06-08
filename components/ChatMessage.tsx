@@ -65,7 +65,7 @@ export default function ChatMessage({ entry, onAction, onDownloadReport }: Props
           ) : entry.showUsabilityQuestionnaire ? (
             <UsabilityQuestionnaire
               onSubmit={(blocks) => onAction(`__usabilitySubmit__:${JSON.stringify(blocks)}`)}
-              onSkip={() => onAction('Moderate Usability Testing')}
+              onSkip={() => onAction('Moderate Testing')}
             />
           ) : entry.showDesignQuestionnaire ? (
             <DesignQuestionnaire
@@ -137,6 +137,60 @@ export default function ChatMessage({ entry, onAction, onDownloadReport }: Props
                   />
                 )}
 
+                {/* Generated design images (from DALL-E, shown below proposal text) */}
+                {entry.designImages && entry.designImages.length > 0 && (
+                  <div className="mt-4 mb-2">
+                    <p className="text-xs font-semibold mb-3" style={{ color: '#a0a6bc', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                      🖼️ Generated design visuals
+                    </p>
+                    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(entry.designImages.length, 2)}, 1fr)`, gap: 12 }}>
+                      {entry.designImages.map((img, i) => (
+                        <div
+                          key={i}
+                          className="rounded-xl overflow-hidden"
+                          style={{ border: '1px solid var(--color-border)', background: 'var(--color-surface-2)' }}
+                        >
+                          <img
+                            src={img.url}
+                            alt={img.label}
+                            style={{ width: '100%', height: 'auto', display: 'block' }}
+                            onError={e => { (e.currentTarget as HTMLImageElement).style.display = 'none' }}
+                          />
+                          <div className="px-3 py-2 flex items-center justify-between gap-2">
+                            <p className="text-xs font-medium truncate" style={{ color: '#c0c4d6' }}>{img.label}</p>
+                            <a
+                              href={img.url}
+                              download={`${img.label.replace(/\s+/g, '-')}.png`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="Download image"
+                              style={{
+                                flexShrink: 0,
+                                padding: '4px 8px',
+                                borderRadius: 8,
+                                background: 'rgba(108,99,255,0.12)',
+                                border: '1px solid rgba(108,99,255,0.3)',
+                                color: 'var(--color-accent)',
+                                fontSize: 11,
+                                fontWeight: 600,
+                                textDecoration: 'none',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 4,
+                              }}
+                            >
+                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
+                                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                              </svg>
+                              PNG
+                            </a>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {/* Research / Competitive Analysis PDF download */}
                 {entry.researchContent && !entry.reportType && (
                   <button
@@ -152,6 +206,27 @@ export default function ChatMessage({ entry, onAction, onDownloadReport }: Props
                     </svg>
                     {entry.researchLabel ?? 'Download Research Report'}
                   </button>
+                )}
+
+                {/* Multiple downloadable artifacts (e.g. phase completion summaries) */}
+                {entry.summarySectionArtifacts && entry.summarySectionArtifacts.length > 0 && (
+                  <div className="mt-3 mb-1 flex flex-col gap-2">
+                    {entry.summarySectionArtifacts.map((artifact, i) => (
+                      <button
+                        key={i}
+                        onClick={() => downloadHtml(artifact.researchContent, artifact.researchLabel)}
+                        className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors"
+                        style={{ background: 'rgba(108,99,255,0.10)', border: '1.5px solid rgba(108,99,255,0.25)', color: '#a5b4fc' }}
+                        onMouseEnter={e => (e.currentTarget.style.borderColor = 'rgba(108,99,255,0.5)')}
+                        onMouseLeave={e => (e.currentTarget.style.borderColor = 'rgba(108,99,255,0.25)')}
+                      >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+                        </svg>
+                        {artifact.heading} — Download
+                      </button>
+                    ))}
+                  </div>
                 )}
 
                 {/* PNG download for design spec outputs */}

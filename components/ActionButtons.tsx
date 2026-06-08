@@ -7,7 +7,7 @@ interface Props {
   onAction: (action: string) => void
 }
 
-const TERTIARY_ACTIONS = new Set(['Complete Phase', 'Complete Phase →'])
+const TERTIARY_ACTIONS = new Set(['Complete Phase', 'Complete Phase →', 'Generate generic questionnaire'])
 
 function ChipButton({ label, onAction }: { label: string; onAction: (a: string) => void }) {
   return (

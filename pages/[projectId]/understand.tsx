@@ -699,32 +699,45 @@ Such insights are important later in product development and heavily influence t
         : undefined
       const nextLabel = next?.label ?? 'Define'
 
-      // Build summary from outcome entries
-      const outcomeEntries = entries.filter(e => e.isOutcome && e.role === 'assistant')
-      const artifactEntries = outcomeEntries.filter(e => e.researchLabel)
-      const insightEntries = outcomeEntries.filter(e => !e.researchLabel && e.heading && e.content.length > 20)
+      // Build rich summary with specific artifact types
+      const allArtifacts = entries.filter(e => e.researchContent && e.researchLabel)
+      const interviewQ = allArtifacts.filter(e => e.researchLabel?.toLowerCase().includes('interview')).slice(-1)[0]
+      const userResearch = allArtifacts.filter(e => e.researchLabel?.toLowerCase().includes('research')).slice(-1)[0]
+      const personaTemplate = allArtifacts.filter(e => e.researchLabel?.toLowerCase().includes('persona') && e.researchLabel?.toLowerCase().includes('template')).slice(-1)[0]
+      const personas = allArtifacts.filter(e => e.researchLabel?.toLowerCase().includes('persona') && !e.researchLabel?.toLowerCase().includes('template')).slice(-1)[0]
+      const journeyMap = allArtifacts.filter(e => e.researchLabel?.toLowerCase().includes('journey') || e.researchLabel?.toLowerCase().includes('customer')).slice(-1)[0]
+      const competitorEntry = entries.filter(e => e.competitorLinks && e.competitorLinks.length > 0).slice(-1)[0]
+
+      const artifacts = [interviewQ, userResearch, personaTemplate, personas, journeyMap].filter((x): x is NonNullable<typeof x> => !!x)
 
       const summaryLines: string[] = [
-        `Great! You now know the future user and their current natural environment. All open questions are clarified and you can describe your future users in your own words.`,
+        `Great! You now know your future users and their natural environment. All open questions are clarified.`,
         ``,
       ]
-      if (artifactEntries.length > 0) {
+      if (artifacts.length > 0) {
         summaryLines.push(`**📎 Created in this phase**`)
-        artifactEntries.forEach(e => summaryLines.push(`• ${e.researchLabel}`))
+        artifacts.forEach(e => summaryLines.push(`• 📄 ${e.researchLabel}`))
         summaryLines.push(``)
       }
-      if (insightEntries.length > 0) {
-        summaryLines.push(`**💡 Key outputs**`)
-        insightEntries.slice(0, 5).forEach(e => summaryLines.push(`• ${e.heading}`))
+      if (competitorEntry?.competitorLinks?.length) {
+        summaryLines.push(`**🏢 Identified competitors (${competitorEntry.competitorLinks.length})**`)
+        competitorEntry.competitorLinks.slice(0, 4).forEach(c => summaryLines.push(`• ${c.name}`))
         summaryLines.push(``)
       }
-      summaryLines.push(`Ready to move on to the next phase?`)
+      summaryLines.push(`Ready to move on to the ${nextLabel} phase?`)
+
+      const summaryArtifacts = artifacts.filter(e => e.researchContent).map(e => ({
+        heading: e.heading ?? e.researchLabel ?? 'File',
+        researchContent: e.researchContent!,
+        researchLabel: e.researchLabel!,
+      }))
 
       await addEntry({
         role: 'assistant',
         heading: '🔍 Understand — complete',
         content: summaryLines.join('\n'),
         isOutcome: true,
+        summarySectionArtifacts: summaryArtifacts.length > 0 ? summaryArtifacts : undefined,
         actions: [`Start ${nextLabel} Phase`],
       })
       completePhase().catch(console.error)
