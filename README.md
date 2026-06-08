@@ -10,6 +10,8 @@ Each phase is driven by a multi-agent AI that gives you smart recommendations, g
 
 🌐 **Try it live → [uxora-xi.vercel.app](https://uxora-xi.vercel.app/)**
 
+🎬 **Watch the demo → [Google Drive](https://drive.google.com/drive/folders/13mNRn2K00nD7RrhimrWSsq7nM4vXMEgK?usp=sharing)**
+
 ---
 
 ## 🚀 Running UXORA Locally
